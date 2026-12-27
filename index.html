@@ -894,6 +894,40 @@ nav { gap: 16px; }
 }
 .hero-title { text-shadow: 0 0 20px rgba(255,230,0,.35), 2px 2px 0 var(--magenta); }
 .filters input[type=checkbox] { flex: none; min-width: 0; width: 18px; height: 18px; padding: 0; accent-color: var(--cyan); }
+
+/* ===== pathway bar + bigger buttons ===== */
+.path-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; background: rgba(21,0,53,.97); border-top: 3px solid var(--magenta); box-shadow: 0 -8px 30px rgba(255,43,214,.3); padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); }
+.path-bar[hidden] { display: none; }
+.path-inner { max-width: 900px; margin: 0 auto; }
+.path-pips { display: flex; gap: 6px; }
+.path-pips button { flex: 1; min-height: 34px; background: none; border: 0; border-top: 6px solid #35186b; color: #9d93c4; font: 700 16px Rajdhani, sans-serif; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; }
+.path-pips b { margin-right: 4px; }
+.path-pips button.done { border-top-color: var(--cyan); color: var(--cyan); }
+.path-pips button.now { border-top-color: var(--yellow); color: var(--yellow); }
+.path-row { display: flex; gap: 16px; align-items: center; margin-top: 6px; }
+.path-info { flex: 1; font: 600 18px/1.3 Rajdhani, sans-serif; color: var(--white); }
+.path-info.cheer { font: 16px/1.6 'Press Start 2P', monospace; color: var(--yellow); animation: cheer .5s cubic-bezier(.2,1.6,.4,1); }
+.path-next { flex: none; min-width: 300px; min-height: 60px; background: var(--magenta); border: 0; color: #0b0416; font: 700 24px Rajdhani, sans-serif; letter-spacing: 1px; cursor: pointer; animation: glow 1.5s ease-in-out infinite; }
+.path-next i { display: inline-block; margin-left: 10px; font-style: normal; font-size: 18px; animation: nudge .7s ease-in-out infinite; }
+.path-next.quiet { background: transparent; border: 2px solid var(--cyan); color: var(--cyan); animation: none; }
+@keyframes glow { 50% { box-shadow: 0 0 24px 6px rgba(255,43,214,.65); } }
+@keyframes nudge { 50% { transform: translateX(7px); } }
+@keyframes cheer { from { transform: scale(1.5); opacity: 0; } }
+body.has-bar { padding-bottom: 150px; }
+body.has-bar .toast.show { bottom: 160px; }
+.btn-submit, .btn-race, .show-more-btn { font: 700 20px Rajdhani, sans-serif; letter-spacing: 1.5px; min-height: 52px; }
+.vote-btn, .gc-vote-btn { font: 700 17px Rajdhani, sans-serif; min-height: 46px; padding-left: 18px; padding-right: 18px; }
+@media (max-width: 700px) {
+  .path-row { flex-direction: column; gap: 6px; }
+  .path-info { font-size: 16px; text-align: center; }
+  .path-info.cheer { font-size: 13px; }
+  .path-next { min-width: 0; width: 100%; min-height: 56px; font-size: 22px; }
+  body.has-bar { padding-bottom: 185px; }
+  body.has-bar .toast.show { bottom: 195px; }
+}
+@media (prefers-reduced-motion: reduce) { .path-next, .path-next i, .path-info.cheer { animation: none; } }
+.car-card.in-trio { padding-bottom: 34px; }
+.car-card.in-trio .car-trio-badge { bottom: 8px; }
 </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="car-art.js"></script>
@@ -935,11 +969,6 @@ nav { gap: 16px; }
       <div id="heroPicks" style="font-family:VT323,monospace;font-size:26px;color:var(--yellow);letter-spacing:3px;margin-top:10px;min-height:26px;"></div>
     </div>
 
-    <ol class="steps" id="steps">
-      <li><button type="button" data-step="pick"><b>1</b> PICK</button></li>
-      <li><button type="button" data-step="race"><b>2</b> RACE</button></li>
-      <li><button type="button" data-step="vote"><b>3</b> VOTE</button></li>
-    </ol>
 
     <div class="picker-grid">
       <section>
@@ -1004,7 +1033,6 @@ nav { gap: 16px; }
       Tap a car to back the pick. One vote per submission. Fastest fingers win.
     </p>
     <div id="submissionsGrid" class="submissions-grid"></div>
-    <div class="done-box" id="voteDone" hidden></div>
   </section>
 
   <!-- TAB: HALL OF FAME -->
@@ -1152,6 +1180,20 @@ nav { gap: 16px; }
   </div>
 </main>
 
+<div class="path-bar" id="pathBar" hidden>
+  <div class="path-inner">
+    <div class="path-pips">
+      <button type="button" data-stage="drive"><b>1</b> Pick</button>
+      <button type="button" data-stage="race"><b>2</b> Race</button>
+      <button type="button" data-stage="vote"><b>3</b> Vote</button>
+      <button type="button" data-stage="trio"><b>4</b> Trio</button>
+    </div>
+    <div class="path-row">
+      <p class="path-info" id="pathInfo" aria-live="polite"></p>
+      <button type="button" class="path-next" id="pathNext"><span></span><i aria-hidden="true">▶</i></button>
+    </div>
+  </div>
+</div>
 <footer>PISTONWAVE :: A DAILY CAR CHALLENGE :: VOTING + GARAGES IN BETA</footer>
 
 <div class="modal-bg" id="loginModal">
@@ -2519,34 +2561,96 @@ function raceStep() {
   if (!c) { switchTab('today'); showToast('PICK A CAR FIRST'); return; }
   startRace(c, { label: 'NEXT: VOTE ▶', go: () => switchTab('submissions') });
 }
+// ============ PATHWAY BAR ============
+const STAGES = [['drive', 'Pick', 'today'], ['race', 'Race', 'today'], ['vote', 'Vote', 'submissions'], ['trio', 'Trio', 'gc']];
+let barKey = '', barDone = null, cheer = '', cheerUntil = 0, barAction = null;
+const dayKey = k => 'pw_' + k + '_' + (TODAY ? TODAY.id : '');
+const otherPicks = () => submissions.filter(s => s.id !== userSubmissionId);
+function stagesDone() {
+  return {
+    drive: !!userSubmissionId,
+    race: !!localStorage.getItem(dayKey('raced')),
+    vote: submissions.some(s => userVotes.has(s.id)) || !!localStorage.getItem(dayKey('voted')),
+    trio: !!gcUserSubId
+  };
+}
+const activeTab = () => (document.querySelector('.tab-section.active')?.id || 'tab-today').slice(4);
+const toCars = id => () => document.getElementById(id).scrollIntoView({ behavior: 'smooth', block: 'start' });
+// What the bar says and does: the screen you are on wins, otherwise your first unfinished stage
+function barState(done) {
+  const tab = activeTab();
+  const sel = CARS.find(x => x.id === selectedId), mine = CARS.find(x => x.id === myCarId);
+  const firstOpen = STAGES.find(([id]) => !done[id]);
+  let stage = tab === 'submissions' ? 'vote' : (tab === 'gc' || tab === 'gcv') ? 'trio' : firstOpen ? firstOpen[0] : 'end';
+  if (tab === 'today' && !done.drive) stage = 'drive';
+  const go = (label, run, info, quiet) => ({ stage, label, run, info, quiet });
+  const toVote = () => switchTab('submissions'), toTrio = () => switchTab('gc');
+  const name = c => c ? c.make + ' ' + c.model : 'your car';
+  if (stage === 'drive') {
+    if (isOffline()) return sel ? go('RACE IT', () => startRace(sel), 'Saving is offline, but you can still race.')
+                                : go('PICK A CAR', toCars('todayFilters'), 'Tap any car to race it.', true);
+    if (tab !== 'today') return go('START: PICK A CAR', () => switchTab('today'), 'Today starts with one car for the brief.');
+    if (sel && isEligible(sel)) return go('LOCK IN AND RACE', lockInAndRace, 'You chose the ' + name(sel) + '.');
+    return go('PICK YOUR CAR', toCars('todayFilters'), 'Tap any car below. It has to fit the brief.', true);
+  }
+  if (stage === 'race') return go('RACE MY CAR', raceStep, 'The ' + name(mine) + ' is locked in. Three rivals are waiting.');
+  if (stage === 'vote') {
+    if (done.vote && done.trio) return go('BACK TO TODAY', () => switchTab('today'), 'Vote counted. Trio is already in.', true);
+    if (done.vote) return go('NEXT: TRIO', toTrio, 'Vote counted. Next: build a 3-car garage.');
+    if (!otherPicks().length) return go('NEXT: TRIO', () => { localStorage.setItem(dayKey('voted'), '1'); toTrio(); }, 'Nobody else has picked yet, so nothing to vote on.');
+    if (tab === 'submissions') return go('SKIP TO TRIO', toTrio, 'Press VOTE on the pick you like best.', true);
+    return go('NEXT: VOTE', toVote, 'See what everyone else chose and back one.');
+  }
+  if (stage === 'trio') {
+    if (!done.trio) {
+      if (tab !== 'gc') return go('NEXT: TRIO', toTrio, 'Build a 3-car garage on one shared budget.');
+      const n = gcTrio.filter(Boolean).length;
+      if (n >= 3) return go('SUBMIT MY TRIO', () => document.getElementById('gcSubmitBtn').click(), '3 of 3 chosen. Happy with them?');
+      return go('CHOOSE 3 CARS', toCars('gcCarsGrid'), n + ' of 3 chosen. Tap cars below to add them.', true);
+    }
+    if (firstOpen) return go('BACK TO ' + firstOpen[1].toUpperCase(), () => switchTab(firstOpen[2]), 'Trio is in. You skipped a stage.');
+  }
+  stage = 'end';
+  return mine ? go('SHARE MY PICK', () => showShareCard(mine), 'All four done. New brief tomorrow.', true)
+              : go('BACK TO TODAY', () => switchTab('today'), 'All done. New brief tomorrow.', true);
+}
 function renderSteps() {
-  const raced = TODAY && localStorage.getItem('pw_raced_' + TODAY.id);
-  const now = !userSubmissionId ? 'pick' : !raced ? 'race' : 'vote';
-  document.querySelectorAll('#steps button').forEach(b => {
-    const done = (b.dataset.step === 'pick' && userSubmissionId) || (b.dataset.step === 'race' && raced);
-    b.className = (done ? 'done' : '') + (b.dataset.step === now ? ' now' : '');
-    b.querySelector('b').textContent = done ? '✓' : { pick: 1, race: 2, vote: 3 }[b.dataset.step];
+  const bar = document.getElementById('pathBar');
+  const show = !!TODAY && ['today', 'submissions', 'gc', 'gcv'].includes(activeTab());
+  bar.hidden = !show;
+  document.body.classList.toggle('has-bar', show);
+  if (!show) return;
+  const done = stagesDone();
+  if (barDone) {
+    const fresh = STAGES.filter(([id]) => done[id] && !barDone[id]);
+    if (fresh.length) { cheer = 'STAGE CLEAR: ' + fresh.map(f => f[1].toUpperCase()).join(' + '); cheerUntil = Date.now() + 2800; }
+  }
+  barDone = done;
+  const st = barState(done);
+  barAction = st.run;
+  const cheering = Date.now() < cheerUntil;
+  const key = JSON.stringify([st.stage, st.label, st.info, st.quiet, done, cheering && cheer]);
+  if (key === barKey) return;
+  barKey = key;
+  STAGES.forEach(([id]) => {
+    const pip = bar.querySelector(`[data-stage="${id}"]`);
+    pip.className = (done[id] ? 'done' : '') + (st.stage === id ? ' now' : '');
+    pip.querySelector('b').textContent = done[id] ? '✓' : STAGES.findIndex(x => x[0] === id) + 1;
   });
+  const info = document.getElementById('pathInfo');
+  info.textContent = cheering ? cheer : st.info;
+  info.className = 'path-info' + (cheering ? ' cheer' : '');
+  const btn = document.getElementById('pathNext');
+  btn.firstElementChild.textContent = st.label;
+  btn.className = 'path-next' + (st.quiet ? ' quiet' : '');
 }
-document.getElementById('steps').addEventListener('click', e => {
-  const step = e.target.closest('button')?.dataset.step;
-  if (step === 'vote') switchTab('submissions');
-  else if (step === 'race') raceStep();
-  else if (step === 'pick') document.getElementById('todayFilters').scrollIntoView({ behavior: 'smooth' });
-});
-function renderVoteDone() {
-  const box = document.getElementById('voteDone');
-  const mine = CARS.find(x => x.id === myCarId);
-  box.hidden = !mine;
-  if (!mine) return;
-  const others = submissions.filter(s => s.id !== userSubmissionId).length;
-  box.innerHTML = `<h3>${others ? 'VOTED? THAT IS TODAY DONE.' : 'YOU ARE FIRST IN TODAY'}</h3>
-    <p>${others ? 'New brief tomorrow.' : 'Nobody else has picked yet. Send it to a mate and come back to vote.'}</p>
-    <div class="done-btns"><button type="button" class="btn-race" data-d="share">SHARE MY PICK</button>
-    <button type="button" class="btn-race" data-d="trio">TRY THE TRIO CHALLENGE ▶</button></div>`;
-  box.querySelector('[data-d=share]').onclick = () => showShareCard(mine);
-  box.querySelector('[data-d=trio]').onclick = () => switchTab('gc');
-}
+document.getElementById('pathNext').addEventListener('click', () => { if (barAction) barAction(); renderSteps(); });
+document.querySelectorAll('#pathBar [data-stage]').forEach(b => b.addEventListener('click', () => {
+  const [id, , tab] = STAGES.find(x => x[0] === b.dataset.stage);
+  if (id === 'race' && (userSubmissionId || selectedId !== null)) raceStep(); else switchTab(tab);
+  renderSteps();
+}));
+setInterval(renderSteps, 400);
 
 function showShareCard(car) {
   if (!TODAY) return;
@@ -2654,7 +2758,7 @@ function renderSubmissions() {
       renderSteps();
     });
   });
-  renderVoteDone();
+  renderSteps();
 }
 
 document.querySelectorAll('.sort-toggle button').forEach(btn => {
@@ -3592,11 +3696,12 @@ document.addEventListener('DOMContentLoaded', function() {
     <div class="welcome-modal-box">
       <div class="welcome-tag">▶ WELCOME TO</div>
       <div class="welcome-title">PISTON<span>WAVE</span></div>
-      <div class="welcome-body">A new car brief every day.</div>
+      <div class="welcome-body">Four quick games, one new brief a day.</div>
       <div class="welcome-features">
-        <div class="welcome-feature"><strong>PICK</strong> the car you would choose</div>
-        <div class="welcome-feature"><strong>RACE</strong> it in 3D</div>
-        <div class="welcome-feature"><strong>VOTE</strong> on everyone else's</div>
+        <div class="welcome-feature"><strong>1. PICK</strong> the car you would choose</div>
+        <div class="welcome-feature"><strong>2. RACE</strong> it in 3D</div>
+        <div class="welcome-feature"><strong>3. VOTE</strong> on everyone else's</div>
+        <div class="welcome-feature"><strong>4. TRIO</strong>: build a 3-car garage</div>
       </div>
       <button class="welcome-go-btn" id="welcomeGoBtn">LET'S GO ▶</button>
     </div>

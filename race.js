@@ -525,7 +525,7 @@ function makeCar(car, colour) {
 const CSS = `
 .pwr{position:fixed;inset:0;z-index:2000;background:#07000f;font-family:Rajdhani,system-ui,sans-serif;color:#f4f4ff;touch-action:none}
 .pwr canvas{display:block;width:100%;height:100%}
-.pwr button{font-family:'Press Start 2P',ui-monospace,monospace;font-size:11px;min-height:44px;padding:0 14px;cursor:pointer;background:rgba(7,0,15,.7);color:#fff;border:1px solid rgba(255,255,255,.55)}
+.pwr button{font:700 18px Rajdhani,system-ui,sans-serif;letter-spacing:1px;min-height:48px;padding:0 16px;cursor:pointer;background:rgba(7,0,15,.7);color:#fff;border:1px solid rgba(255,255,255,.55)}
 .pwr-top{position:absolute;left:12px;right:12px;top:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .pwr-board{background:rgba(7,0,15,.62);padding:8px 12px;font-weight:700;font-size:15px;line-height:1.6;min-width:150px;max-width:56vw}
 .pwr-board div{display:flex;gap:8px;white-space:nowrap;overflow:hidden}
@@ -541,6 +541,9 @@ const CSS = `
 .pwr-row span:nth-child(3){flex:1}
 .pwr-row small{display:block;color:#b9a8e0}
 .pwr-end .pwr-btns{flex-wrap:wrap;flex-direction:row;justify-content:flex-start;margin-top:16px}
+.pwr-end [data-a=next]{flex:1 0 100%;min-height:64px;font-size:26px;color:#0b0416!important;animation:pwr-glow 1.5s ease-in-out infinite}
+@keyframes pwr-glow{50%{box-shadow:0 0 24px 6px rgba(255,43,214,.65)}}
+@media (prefers-reduced-motion:reduce){.pwr-end [data-a=next]{animation:none}}
 .pwr-note{font-size:13px;color:#b9a8e0;margin-top:12px}`;
 
 export function open({ mine, rivals, next }) {
