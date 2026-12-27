@@ -702,7 +702,7 @@ footer { text-align: center; padding: 30px; color: rgba(255, 255, 255, 0.4); fon
 .hamburger.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
 
 /* ===== MOBILE — 768px ===== */
-@media (max-width: 768px) {
+@media (max-width: 1000px) {
   /* Nav */
   nav {
     padding: 12px 16px;
@@ -752,6 +752,8 @@ footer { text-align: center; padding: 30px; color: rgba(255, 255, 255, 0.4); fon
     width: 100%;
   }
 
+}
+@media (max-width: 768px) {
   /* Main */
   main { padding: 20px 16px 80px; }
 
@@ -847,8 +849,54 @@ footer { text-align: center; padding: 30px; color: rgba(255, 255, 255, 0.4); fon
   .filters-toggle{display:block;width:100%;min-height:44px;background:transparent;border:1px solid rgba(0,240,255,.5);color:var(--cyan);font-family:VT323,monospace;font-size:20px;letter-spacing:2px}
   #todayFilters:not(.open) > :not(#searchInput):not(.filters-toggle){display:none}
 }
+
+/* ===== tidy-up ===== */
+.toast { z-index: 9500; max-width: 92vw; text-align: center; }
+.form-error { color: #ff8a8a; font-size: 16px; line-height: 1.35; min-height: 0; margin: 0; }
+.link-btn { background: none; border: 0; color: rgba(255,255,255,.65); font: 600 13px Rajdhani, sans-serif; letter-spacing: 2px; min-height: 40px; cursor: pointer; }
+nav { gap: 16px; }
+.logo { white-space: nowrap; }
+.nav-links a { white-space: nowrap; margin: 0 10px; }
+#loginBtn { white-space: nowrap; }
+.hero { padding-top: 26px; padding-bottom: 26px; }
+.hero-title { font-size: clamp(22px, 3.6vw, 36px); letter-spacing: 1px; word-spacing: -.45em; line-height: 1.25; }
+.hero-body { font-size: 19px; }
+.hero-tag { font-size: 20px; }
+#todayFilters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: center; }
+#todayFilters #searchInput { grid-column: 1 / -1; min-width: 0; }
+#todayFilters select { width: 100%; min-width: 0; }
+#todayFilters label.toggle { grid-column: span 2; }
+#todayFilters .price-range-wrap { grid-column: span 2; min-width: 0; }
+#todayFilters .price-sliders input[type=range] { height: 24px; }
+.cars-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.car-art { width: 100%; height: 100%; object-fit: contain; display: block; }
+.car-silhouette { height: 108px; background: radial-gradient(ellipse 60% 22% at 50% 82%, rgba(255,43,214,.28), transparent 70%); }
+.sel-silhouette { height: 150px; }
+.sub-silhouette { height: 110px; }
+.slot-silhouette { height: 96px; }
+.gc-trio-slot .slot-silhouette { height: 70px; }
+.steps { display: flex; gap: 8px; list-style: none; margin: 18px 0; }
+.steps li { flex: 1; }
+.steps button { width: 100%; min-height: 48px; background: rgba(7,0,15,.75); border: 1px solid rgba(255,255,255,.22); color: rgba(255,255,255,.6); font: 11px 'Press Start 2P', monospace; cursor: pointer; }
+.steps b { color: var(--cyan); margin-right: 6px; }
+.steps button.done { color: var(--white); border-color: var(--cyan); }
+.steps button.now { color: var(--yellow); border-color: var(--magenta); box-shadow: 0 0 14px rgba(255,43,214,.45); }
+.done-box { margin-top: 28px; border: 2px solid var(--magenta); background: rgba(7,0,15,.85); padding: 22px; text-align: center; }
+.done-box h3 { font: 14px/1.6 'Press Start 2P', monospace; color: var(--yellow); margin-bottom: 8px; }
+.done-btns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.done-btns .btn-race { flex: 1; min-width: 220px; margin: 0; }
+@media (max-width: 700px) {
+  #todayFilters { grid-template-columns: 1fr; }
+  #todayFilters > * { grid-column: 1 / -1 !important; }
+  #todayFilters:not(.open) > :not(#searchInput):not(.filters-toggle) { display: none; }
+  .car-silhouette { height: 80px; }
+  .steps button { font-size: 9px; }
+}
+.hero-title { text-shadow: 0 0 20px rgba(255,230,0,.35), 2px 2px 0 var(--magenta); }
+.filters input[type=checkbox] { flex: none; min-width: 0; width: 18px; height: 18px; padding: 0; accent-color: var(--cyan); }
 </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="car-art.js"></script>
 </head>
 <body>
 
@@ -857,13 +905,11 @@ footer { text-align: center; padding: 30px; color: rgba(255, 255, 255, 0.4); fon
 <nav>
   <div class="logo" data-tab="today">PISTONWAVE</div>
   <div class="nav-links" id="navLinks">
-    <a data-tab="today" class="active">Today's Drive</a>
+    <a data-tab="today" class="active">Today</a>
     <a data-tab="submissions">Submissions <span id="subCountBadge" style="font-family:VT323,monospace;color:var(--yellow);"></span></a>
     <a data-tab="fame">Hall of Fame</a>
-    <span class="nav-sep">╎</span>
-    <a data-tab="gc">Trio Challenge</a>
+    <a data-tab="gc">Trio</a>
     <a data-tab="gcv">Trio Votes <span id="gcvBadge" style="font-family:VT323,monospace;color:var(--yellow);"></span></a>
-    <span class="nav-sep">╎</span>
     <a data-tab="garage">Garage</a>
     <button id="loginBtnMobile" class="nav-mobile-login" style="display:none;">Log in</button>
   </div>
@@ -874,7 +920,6 @@ footer { text-align: center; padding: 30px; color: rgba(255, 255, 255, 0.4); fon
 </nav>
 
 <main>
-  <div class="proto-banner">▼ BETA ▼</div>
   <div class="proto-banner" id="offlineBanner" role="status" hidden>VOTING AND SAVING ARE OFFLINE RIGHT NOW. YOU CAN STILL PICK A CAR AND RACE IT.</div>
 
   <!-- TAB: TODAY'S DRIVE -->
@@ -889,6 +934,12 @@ footer { text-align: center; padding: 30px; color: rgba(255, 255, 255, 0.4); fon
       </div>
       <div id="heroPicks" style="font-family:VT323,monospace;font-size:26px;color:var(--yellow);letter-spacing:3px;margin-top:10px;min-height:26px;"></div>
     </div>
+
+    <ol class="steps" id="steps">
+      <li><button type="button" data-step="pick"><b>1</b> PICK</button></li>
+      <li><button type="button" data-step="race"><b>2</b> RACE</button></li>
+      <li><button type="button" data-step="vote"><b>3</b> VOTE</button></li>
+    </ol>
 
     <div class="picker-grid">
       <section>
@@ -921,12 +972,12 @@ footer { text-align: center; padding: 30px; color: rgba(255, 255, 255, 0.4); fon
           </select>
           <label class="toggle">
             <input type="checkbox" id="hideIneligible" checked>
-            Hide ineligible
+            Only cars that fit the brief
           </label>
           <div class="price-range-wrap">
-            <div class="price-range-label">PRICE <span id="priceRangeLabel">UP TO £500k+</span></div>
+            <div class="price-range-label">MAX PRICE <span id="priceRangeLabel">ANY</span></div>
             <div class="price-sliders">
-              <input type="range" id="priceMin" min="0" max="500000" step="500" value="0">
+              <input type="hidden" id="priceMin" value="0">
               <input type="range" id="priceMax" min="0" max="500000" step="500" value="500000">
             </div>
           </div>
@@ -953,6 +1004,7 @@ footer { text-align: center; padding: 30px; color: rgba(255, 255, 255, 0.4); fon
       Tap a car to back the pick. One vote per submission. Fastest fingers win.
     </p>
     <div id="submissionsGrid" class="submissions-grid"></div>
+    <div class="done-box" id="voteDone" hidden></div>
   </section>
 
   <!-- TAB: HALL OF FAME -->
@@ -1107,42 +1159,16 @@ footer { text-align: center; padding: 30px; color: rgba(255, 255, 255, 0.4); fon
     <h2>BANG IT IN</h2>
     <p>Pick a username and password. We don't need your email — we don't even want it. First time? We'll just spin up the account on the spot.</p>
     <form class="modal-form" id="loginForm">
-      <input type="text" name="username" placeholder="Username" required maxlength="20">
+      <input type="text" name="username" placeholder="Username (letters and numbers)" required maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false">
       <input type="password" name="password" placeholder="Password (6+ characters)" required minlength="6">
-      <button type="submit" class="btn-submit">LET ME IN</button>
+      <p class="form-error" id="loginError" role="alert"></p>
+      <button type="submit" class="btn-submit" id="loginSubmit">LET ME IN</button>
+      <button type="button" class="link-btn" id="loginCancel">NOT NOW</button>
     </form>
   </div>
 </div>
 
-<div class="modal-bg" id="submitModal">
-  <div class="modal modal-sub">
-    <div class="trophy-icon">▲</div>
-    <h2>YOU'RE IN THE RING</h2>
-    <div class="locked-card">
-      <div class="locked-tag">LOCKED IN</div>
-      <div class="locked-silhouette" id="lockedSilhouette"></div>
-      <div class="locked-name" id="lockedName"></div>
-      <div class="locked-meta" id="lockedMeta"></div>
-    </div>
-    <div class="duel">
-      <div class="duel-side duel-out">
-        <div class="duel-arrow">▲</div>
-        <div class="duel-text">VOTE ON <strong id="duelOthersA">0</strong> OTHERS</div>
-        <div class="duel-hint">Back the cars you reckon can hack it.</div>
-      </div>
-      <div class="duel-vs">VS</div>
-      <div class="duel-side duel-in">
-        <div class="duel-arrow">▼</div>
-        <div class="duel-text"><strong id="duelOthersB">0</strong> WILL VOTE ON YOURS</div>
-        <div class="duel-hint">Brace yourself.</div>
-      </div>
-    </div>
-    <p class="duel-rules">Most votes by midnight wins the day. Good luck out there.</p>
-    <button class="btn-race" id="raceLocked" type="button">▶ RACE IT IN 3D</button>
-    <button class="btn-submit" id="closeSubmit">SEE THE COMPETITION →</button>
-    <button class="btn-race" id="shareLocked" type="button">SHARE MY PICK</button>
-  </div>
-</div>
+
 
 <div class="toast" id="toast"></div>
 
@@ -1163,6 +1189,7 @@ const SILHOUETTES = {
   '4x4': '<svg viewBox="0 0 200 60" xmlns="http://www.w3.org/2000/svg"><path d="M10 50 L20 14 L160 14 L180 18 L195 30 L195 50 Z" fill="#ff2bd6" stroke="#00f0ff" stroke-width="1.5"/><circle cx="48" cy="50" r="11" fill="#0a0214" stroke="#00f0ff" stroke-width="1.5"/><circle cx="160" cy="50" r="11" fill="#0a0214" stroke="#00f0ff" stroke-width="1.5"/></svg>'
 };
 
+const COUNTRY_NAMES = { UK:'United Kingdom', DE:'Germany', JP:'Japan', IT:'Italy', FR:'France', SE:'Sweden', US:'USA', KR:'South Korea', RU:'Russia', RS:'Serbia', HR:'Croatia', ES:'Spain', CZ:'Czechia', PL:'Poland', VN:'Vietnam', CN:'China' };
 const FLAGS = { UK:'GB', DE:'DE', JP:'JP', IT:'IT', FR:'FR', SE:'SE', US:'US', KR:'KR', RU:'RU', RS:'RS', HR:'HR', ES:'ES', CZ:'CZ', PL:'PL', VN:'VN', CN:'CN' };
 
 const CARS = [
@@ -2221,6 +2248,15 @@ const CARS = [
 const DUPES = new Set();
 { const seen = new Set(); CARS.forEach(c => { const k = (c.year + c.make + c.model).toLowerCase(); seen.has(k) ? DUPES.add(c.id) : seen.add(k); }); }
 
+// ============ CAR PICTURES ============
+// 3D renders by body type, painted in national racing colours. Falls back to the outlines if car-art.js is missing.
+const PAINTED = ['IT', 'UK', 'DE', 'FR', 'JP', 'US', 'SE'];
+function carPic(c) {
+  const key = c.body + '_' + (PAINTED.includes(c.country) ? (c.country === 'UK' ? 'GB' : c.country) : 'XX');
+  const src = window.CAR_ART && window.CAR_ART[key];
+  return src ? `<img class="car-art" src="${src}" alt="">` : (SILHOUETTES[c.body] || SILHOUETTES.coupe);
+}
+
 // ============ STATE ============
 const fmt = n => '£' + n.toLocaleString();
 const cleanName = u => String(u || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 20);
@@ -2253,10 +2289,9 @@ function ineligibleReasons(c) {
 function populateCountries() {
   const sel = document.getElementById('filterCountry');
   const seen = new Set(CARS.map(c => c.country));
-  const NAMES = { UK:'United Kingdom', DE:'Germany', JP:'Japan', IT:'Italy', FR:'France', SE:'Sweden', US:'USA', KR:'South Korea', RU:'Russia', RS:'Serbia', HR:'Croatia' };
   [...seen].sort().forEach(c => {
     const opt = document.createElement('option');
-    opt.value = c; opt.textContent = NAMES[c] || c;
+    opt.value = c; opt.textContent = COUNTRY_NAMES[c] || c;
     sel.appendChild(opt);
   });
 }
@@ -2330,7 +2365,7 @@ function renderCars() {
   grid.innerHTML = visible.map(c => {
     const elig = isEligible(c);
     return `<div class="car-card ${elig ? '' : 'ineligible'} ${selectedId === c.id ? 'selected' : ''}" data-id="${c.id}">
-      <div class="car-silhouette">${SILHOUETTES[c.body] || SILHOUETTES.coupe}</div>
+      <div class="car-silhouette">${carPic(c)}</div>
       <div class="car-year">${c.year} · ${FLAGS[c.country] || ''}</div>
       <div class="car-name">${c.make} ${c.model}</div>
       <div class="car-meta">
@@ -2376,7 +2411,7 @@ function renderSelected() {
   const alreadySubmitted = !!userSubmissionId;
   panel.classList.remove('empty');
   panel.innerHTML = `
-    <div class="sel-silhouette">${SILHOUETTES[c.body] || SILHOUETTES.coupe}</div>
+    <div class="sel-silhouette">${carPic(c)}</div>
     <div class="sel-name">${c.year} ${c.make}<br>${c.model.toUpperCase()}</div>
     <div class="sel-variant">${FLAGS[c.country] || ''} · ${c.body.toUpperCase()}</div>
     <div class="specs">
@@ -2390,10 +2425,11 @@ function renderSelected() {
     <div class="eligibility ${elig ? '' : 'fail'}">
       ${elig ? '> ELIGIBLE FOR THIS CHALLENGE' : '> INELIGIBLE: ' + reasons.join(' · ')}
     </div>
-    <button class="btn-race" id="raceBtn" type="button">▶ RACE IT IN 3D</button>
-    <button class="btn-submit" id="submitPick" ${(TODAY && elig && !alreadySubmitted) ? '' : 'disabled'}>
-      ${!TODAY ? 'LOADING...' : alreadySubmitted ? 'ALREADY SUBMITTED' : elig ? 'SUBMIT THIS PICK' : 'INELIGIBLE'}
-    </button>
+    ${alreadySubmitted
+      ? `<button class="btn-submit" id="submitPick">${c.id === myCarId ? '▶ RACE MY PICK' : '▶ RACE MY LOCKED PICK'}</button>`
+      : `<button class="btn-submit" id="submitPick" ${(TODAY && elig && !isOffline()) ? '' : 'disabled'}>
+          ${isOffline() ? 'SAVING IS OFFLINE' : !elig ? 'DOES NOT FIT THE BRIEF' : 'LOCK IN AND RACE ▶'}</button>`}
+    ${alreadySubmitted && c.id === myCarId ? '' : '<button class="btn-race" id="raceBtn" type="button">TEST RACE FIRST</button>'}
     ${(() => {
       const gs = garageSlots.indexOf(c.id);
       if (gs >= 0) return `<button class="btn-garage-add in-garage" disabled>✓ IN GARAGE — SLOT ${gs+1}</button>`;
@@ -2401,9 +2437,9 @@ function renderSelected() {
       return `<button class="btn-garage-add full" id="garageQuickAdd">GARAGE FULL — SWAP IN GARAGE TAB</button>`;
     })()}
   `;
-  document.getElementById('raceBtn').addEventListener('click', () => startRace(c));
+  document.getElementById('raceBtn')?.addEventListener('click', () => startRace(c));
   const btn = document.getElementById('submitPick');
-  if (btn && !btn.disabled) btn.addEventListener('click', submitPick);
+  if (btn && !btn.disabled) btn.addEventListener('click', lockInAndRace);
   const gaBtn = document.getElementById('garageQuickAdd');
   if (gaBtn && !gaBtn.disabled && !gaBtn.classList.contains('full')) {
     gaBtn.addEventListener('click', () => {
@@ -2435,45 +2471,83 @@ function raceRivals(mine) {
   return rivals;
 }
 let raceModule = null;
-async function startRace(c) {
+async function startRace(c, next) {
   const btn = document.getElementById('raceBtn');
   if (btn) { btn.disabled = true; btn.textContent = 'LOADING 3D...'; }
   try {
     raceModule = raceModule || await import('./race.js');
-    raceModule.open({ mine: c, rivals: raceRivals(c), title: TODAY ? TODAY.title : '' });
+    raceModule.open({ mine: c, rivals: raceRivals(c), next });
+    if (next && TODAY) { localStorage.setItem('pw_raced_' + TODAY.id, '1'); renderSteps(); }
   } catch (e) {
     console.error(e);
     showToast('COULD NOT LOAD THE RACE - CHECK YOUR CONNECTION', 4000);
   }
-  if (btn) { btn.disabled = false; btn.textContent = '▶ RACE IT IN 3D'; }
+  if (btn) { btn.disabled = false; btn.textContent = 'TEST RACE FIRST'; }
 }
 
 // ============ SUBMIT ============
 async function submitPick() {
-  if (!TODAY) { showToast('NO ACTIVE CHALLENGE LOADED'); return; }
-  if (!currentUser) { document.getElementById('loginModal').classList.add('show'); return; }
+  if (!TODAY) { showToast('NO ACTIVE CHALLENGE LOADED'); return false; }
   const c = CARS.find(x => x.id === selectedId);
-  if (!isEligible(c)) { showToast('CAR IS INELIGIBLE'); return; }
+  if (!c || !isEligible(c)) { showToast('THAT CAR DOES NOT FIT TODAY\'S BRIEF'); return false; }
   const { data, error } = await sb.from('submissions').insert({
     challenge_id: TODAY.id, user_id: currentUserId, username: currentUser, car_id: c.id
   }).select().single();
-  if (error) { showToast('SUBMIT FAILED: ' + error.message); return; }
+  if (error) { showToast('SUBMIT FAILED: ' + error.message, 5000); return false; }
   userSubmissionId = data.id;
+  myCarId = c.id;
   updateStreak();
-  const others = submissions.length;
-  document.getElementById('lockedSilhouette').innerHTML = SILHOUETTES[c.body] || SILHOUETTES.coupe;
-  document.getElementById('lockedName').textContent = `${c.year} ${c.make.toUpperCase()} ${c.model.toUpperCase()}`;
-  document.getElementById('lockedMeta').textContent = `${FLAGS[c.country]} · ${c.hp}hp · ${c.drivetrain} · ${fmt(c.price)}`;
-  document.getElementById('duelOthersA').textContent = others;
-  document.getElementById('duelOthersB').textContent = others;
-  document.getElementById('submitModal').classList.add('show');
   await loadSubmissions();
   renderSubmissions();
-  renderSelected();
   updateSubBadge();
-  lastLocked = c;
+  renderSelected();
+  renderSteps();
+  return true;
 }
-let lastLocked = null;
+// Pick -> race -> vote, one button at a time
+let myCarId = null;
+const isOffline = () => !document.getElementById('offlineBanner').hidden;
+async function lockInAndRace() {
+  if (userSubmissionId) return raceStep();
+  if (!currentUser) return openLogin(lockInAndRace);
+  const btn = document.getElementById('submitPick');
+  if (btn) { btn.disabled = true; btn.textContent = 'LOCKING IN...'; }
+  if (await submitPick()) raceStep(); else renderSelected();
+}
+function raceStep() {
+  const c = CARS.find(x => x.id === (myCarId || selectedId));
+  if (!c) { switchTab('today'); showToast('PICK A CAR FIRST'); return; }
+  startRace(c, { label: 'NEXT: VOTE ▶', go: () => switchTab('submissions') });
+}
+function renderSteps() {
+  const raced = TODAY && localStorage.getItem('pw_raced_' + TODAY.id);
+  const now = !userSubmissionId ? 'pick' : !raced ? 'race' : 'vote';
+  document.querySelectorAll('#steps button').forEach(b => {
+    const done = (b.dataset.step === 'pick' && userSubmissionId) || (b.dataset.step === 'race' && raced);
+    b.className = (done ? 'done' : '') + (b.dataset.step === now ? ' now' : '');
+    b.querySelector('b').textContent = done ? '✓' : { pick: 1, race: 2, vote: 3 }[b.dataset.step];
+  });
+}
+document.getElementById('steps').addEventListener('click', e => {
+  const step = e.target.closest('button')?.dataset.step;
+  if (step === 'vote') switchTab('submissions');
+  else if (step === 'race') raceStep();
+  else if (step === 'pick') document.getElementById('todayFilters').scrollIntoView({ behavior: 'smooth' });
+});
+function renderVoteDone() {
+  const box = document.getElementById('voteDone');
+  const mine = CARS.find(x => x.id === myCarId);
+  box.hidden = !mine;
+  if (!mine) return;
+  const others = submissions.filter(s => s.id !== userSubmissionId).length;
+  box.innerHTML = `<h3>${others ? 'VOTED? THAT IS TODAY DONE.' : 'YOU ARE FIRST IN TODAY'}</h3>
+    <p>${others ? 'New brief tomorrow.' : 'Nobody else has picked yet. Send it to a mate and come back to vote.'}</p>
+    <div class="done-btns"><button type="button" class="btn-race" data-d="share">SHARE MY PICK</button>
+    <button type="button" class="btn-race" data-d="trio">TRY THE TRIO CHALLENGE ▶</button></div>`;
+  box.querySelector('[data-d=share]').onclick = () => showShareCard(mine);
+  box.querySelector('[data-d=trio]').onclick = () => switchTab('gc');
+}
+
 function showShareCard(car) {
   if (!TODAY) return;
   const num = String(TODAY.number).padStart(3, '0');
@@ -2525,7 +2599,7 @@ function renderSubmissions() {
       <div class="sub-rank">${rankIcon}</div>
       <div class="sub-user username-link" onclick="showProfile('${cleanName(s.username)}')" >→ ${cleanName(s.username).toUpperCase()}</div>
       <div class="sub-time">${timeAgo(new Date(s.created_at).getTime())}</div>
-      <div class="sub-silhouette">${SILHOUETTES[c.body] || SILHOUETTES.coupe}</div>
+      <div class="sub-silhouette">${carPic(c)}</div>
       <div class="sub-car-name">${c.year} ${c.make} ${c.model}</div>
       <div class="sub-specs">${FLAGS[c.country]} · ${c.hp}hp · ${c.drivetrain} · <span class="price">${fmt(c.price)}</span></div>
       <div class="sub-actions">
@@ -2542,14 +2616,16 @@ function renderSubmissions() {
 
   grid.querySelectorAll('.vote-btn[data-sub]').forEach(btn => {
     btn.addEventListener('click', async () => {
-      if (!currentUser) { document.getElementById('loginModal').classList.add('show'); return; }
+      if (!currentUser) { openLogin(); return; }
       const subId = btn.dataset.sub;
       if (userVotes.has(subId)) {
-        await sb.from('votes').delete().match({ submission_id: subId, user_id: currentUserId });
+        const { error } = await sb.from('votes').delete().match({ submission_id: subId, user_id: currentUserId });
+        if (error) { showToast('COULD NOT REMOVE VOTE: ' + error.message, 4000); return; }
         userVotes.delete(subId);
         showToast('VOTE WITHDRAWN');
       } else {
-        await sb.from('votes').insert({ submission_id: subId, user_id: currentUserId });
+        const { error } = await sb.from('votes').insert({ submission_id: subId, user_id: currentUserId });
+        if (error) { showToast('VOTE FAILED: ' + error.message, 4000); return; }
         userVotes.add(subId);
         showToast('VOTE LOCKED IN');
       }
@@ -2567,14 +2643,18 @@ function renderSubmissions() {
       if (error) { showToast('ERROR: ' + error.message); return; }
       userSubmissionId = null;
       selectedId = null;
+      myCarId = null;
+      if (TODAY) localStorage.removeItem('pw_raced_' + TODAY.id);
       showToast('PICK DELETED — CHOOSE AGAIN');
       await loadSubmissions();
       await loadUserState();
       renderSubmissions();
       renderSelected();
       renderCars();
+      renderSteps();
     });
   });
+  renderVoteDone();
 }
 
 document.querySelectorAll('.sort-toggle button').forEach(btn => {
@@ -2589,7 +2669,7 @@ document.querySelectorAll('.sort-toggle button').forEach(btn => {
 function updateSubBadge() {
   document.getElementById('subCountBadge').textContent = `(${submissions.length})`;
   const hp = document.getElementById('heroPicks');
-  if (hp) hp.textContent = submissions.length > 0 ? `◉ ${submissions.length} PICKS TODAY` : '';
+  if (hp) hp.textContent = submissions.length > 0 ? `◉ ${submissions.length} PICK${submissions.length === 1 ? '' : 'S'} TODAY` : '';
 }
 
 // ============ FAME RENDER ============
@@ -2616,7 +2696,7 @@ async function renderFame() {
     return `<div class="sub-card gold">
       <div class="sub-time">${w.challenge_id} · ${ch.title}</div>
       <div class="sub-user">→ ${cleanName(w.username).toUpperCase()}</div>
-      <div class="sub-silhouette">${SILHOUETTES[c.body] || SILHOUETTES.coupe}</div>
+      <div class="sub-silhouette">${carPic(c)}</div>
       <div class="sub-car-name">${c.year} ${c.make} ${c.model}</div>
       <div class="sub-specs">${FLAGS[c.country]} · ${c.hp}hp · ${c.drivetrain} · <span class="price">${fmt(c.price)}</span></div>
       <div class="sub-actions"><div class="vote-count">▲ ${Number(w.votes_count)||0}</div></div>
@@ -2646,55 +2726,61 @@ function applyUserChip() {
 }
 
 document.getElementById('loginBtn').addEventListener('click', () => {
-  document.getElementById('loginModal').classList.add('show');
+  openLogin();
 });
+let pendingAfterLogin = null;
+function openLogin(then) {
+  pendingAfterLogin = then || null;
+  loginError('');
+  document.getElementById('loginModal').classList.add('show');
+}
+function loginError(msg) { document.getElementById('loginError').textContent = msg; }
+document.getElementById('loginCancel').addEventListener('click', () => {
+  pendingAfterLogin = null;
+  document.getElementById('loginModal').classList.remove('show');
+});
+async function doLogin(username, password) {
+  if (!sb) return 'Accounts are offline right now. You can still pick a car and race it.';
+  const fakeEmail = username.toLowerCase() + '@pistonwave.com';
+  let { data, error } = await withTimeout(sb.auth.signInWithPassword({ email: fakeEmail, password }), 10000);
+  if (error) {
+    const up = await withTimeout(sb.auth.signUp({ email: fakeEmail, password }), 10000);
+    if (up.error) {
+      const msg = up.error.message || '';
+      return /already|registered|taken/i.test(msg)
+        ? 'That username already exists and the password does not match. Try again, or pick another username.'
+        : 'Could not create the account: ' + msg;
+    }
+    if (!up.data.session) return 'Could not log you in. If you have used this username before, check the password or pick another.';
+    data = up.data;
+  }
+  currentUser = username;
+  currentUserId = data.user.id;
+  await sb.from('profiles').upsert({ id: currentUserId, username: username.toLowerCase() }, { onConflict: 'id' });
+  return null;
+}
 document.getElementById('loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const fd = new FormData(e.target);
   const username = fd.get('username').trim().toUpperCase();
   const password = fd.get('password');
-  if (!/^[A-Z0-9_]{3,20}$/.test(username)) { showToast('USERNAME: 3-20 LETTERS, NUMBERS OR _', 4000); return; }
-  const fakeEmail = username.toLowerCase() + '@pistonwave.com';
-  let { data: session, error } = await sb.auth.signInWithPassword({ email: fakeEmail, password });
-  if (error) {
-    const { data: signUpData, error: signUpError } = await sb.auth.signUp({ email: fakeEmail, password });
-    if (signUpError) {
-      const msg = signUpError.message || '';
-      if (msg.toLowerCase().includes('already') || msg.toLowerCase().includes('registered') || msg.toLowerCase().includes('taken')) {
-        showToast('WRONG PASSWORD — TRY AGAIN', 4000);
-      } else {
-        showToast('LOGIN FAILED: ' + msg.toUpperCase().slice(0, 40), 4000);
-      }
-      return;
-    }
-    // new sign-up — if session is null, email confirmation is required
-    if (!signUpData.session && !signUpData.user) {
-      showToast('CHECK YOUR EMAIL TO CONFIRM', 4000);
-      return;
-    }
-    session = signUpData;
-  }
-  currentUser = username;
-  currentUserId = session?.user?.id || session?.session?.user?.id;
-  if (currentUserId) await sb.from('profiles').upsert({ id: currentUserId, username: username.toLowerCase() }, { onConflict: 'id' });
+  if (!/^[A-Z0-9_]{3,20}$/.test(username)) return loginError('Usernames are 3 to 20 letters, numbers or _ (no spaces).');
+  const btn = document.getElementById('loginSubmit');
+  btn.disabled = true; btn.textContent = 'LETTING YOU IN...'; loginError('');
+  let problem;
+  try { problem = await doLogin(username, password); }
+  catch (err) { console.error(err); problem = 'The server did not answer. Check your connection and try again.'; }
+  btn.disabled = false; btn.textContent = 'LET ME IN';
+  if (problem) return loginError(problem);
   document.getElementById('loginModal').classList.remove('show');
   applyUserChip();
   showToast('WELCOME, ' + currentUser);
   await loadUserState();
   renderSelected();
   renderSubmissions();
-});
-document.getElementById('raceLocked').addEventListener('click', () => {
-  document.getElementById('submitModal').classList.remove('show');
-  if (lastLocked) startRace(lastLocked);
-});
-document.getElementById('shareLocked').addEventListener('click', () => {
-  document.getElementById('submitModal').classList.remove('show');
-  if (lastLocked) showShareCard(lastLocked);
-});
-document.getElementById('closeSubmit').addEventListener('click', () => {
-  document.getElementById('submitModal').classList.remove('show');
-  switchTab('submissions');
+  renderSteps();
+  const then = pendingAfterLogin; pendingAfterLogin = null;
+  if (then) then();
 });
 document.querySelectorAll('.modal-bg').forEach(bg => {
   bg.addEventListener('click', e => { if (e.target === bg) bg.classList.remove('show'); });
@@ -2704,13 +2790,16 @@ document.querySelectorAll('.modal-bg').forEach(bg => {
 ['searchInput','filterCountry','filterDrivetrain','filterBody','sortBy','hideIneligible'].forEach(id => {
   document.getElementById(id).addEventListener('input', () => { visibleCount = 24; renderCars(); });
 });
+// The slider tops out at today's budget while "only cars that fit" is ticked
 function updatePriceLabel() {
-  const mn = parseInt(document.getElementById('priceMin').value)||0;
-  const mx = parseInt(document.getElementById('priceMax').value)||500000;
-  const fmtP = v => v >= 500000 ? '£500k+' : '£' + (v>=1000 ? (v/1000).toFixed(0)+'k' : v);
-  document.getElementById('priceRangeLabel').textContent = mn > 0 ? fmtP(mn) + ' – ' + fmtP(mx) : 'UP TO ' + fmtP(mx);
+  const slider = document.getElementById('priceMax');
+  const cap = TODAY && TODAY.max_price && document.getElementById('hideIneligible').checked ? TODAY.max_price : 500000;
+  const atTop = +slider.value >= +slider.max;
+  slider.max = cap;
+  if (atTop || +slider.value > cap) slider.value = cap;
+  document.getElementById('priceRangeLabel').textContent = +slider.value >= 500000 ? 'ANY' : fmt(+slider.value);
 }
-['priceMin','priceMax'].forEach(id => {
+['priceMax', 'hideIneligible'].forEach(id => {
   document.getElementById(id).addEventListener('input', () => { updatePriceLabel(); visibleCount = 24; renderCars(); });
 });
 
@@ -2754,7 +2843,7 @@ function renderGarage() {
       if (!c) continue;
       fresh.className = 'garage-slot filled';
       fresh.innerHTML = `<div class="slot-number">SLOT ${i+1}</div>
-        <div class="slot-silhouette">${SILHOUETTES[c.body] || SILHOUETTES.coupe}</div>
+        <div class="slot-silhouette">${carPic(c)}</div>
         <div class="slot-car-name">${c.year} ${c.make}<br>${c.model.toUpperCase()}</div>
         <div class="slot-specs">${c.hp}hp · ${c.drivetrain} · ${fmt(c.price)}</div>
         <button class="slot-remove-btn" data-slot="${i}">✕ REMOVE</button>`;
@@ -2768,7 +2857,7 @@ function renderGarage() {
 }
 
 async function saveToGarage(slot, carId) {
-  if (!currentUser) { document.getElementById('loginModal').classList.add('show'); return; }
+  if (!currentUser) { openLogin(); return; }
   const { error } = await sb.from('garages').upsert(
     { user_id: currentUserId, car_id: carId, slot: slot + 1 },
     { onConflict: 'user_id,slot' }
@@ -2820,7 +2909,7 @@ function renderGaragePicker() {
     const isSelected = c.id === garageSelectedId;
     return `<div class="car-card ${isSelected ? 'selected' : ''} ${inGarage ? 'in-garage' : ''}" data-gid="${c.id}" style="position:relative;">
       <div class="car-flag">${FLAGS[c.country] || ''}</div>
-      <div class="car-silhouette">${SILHOUETTES[c.body] || SILHOUETTES.coupe}</div>
+      <div class="car-silhouette">${carPic(c)}</div>
       <div class="car-name">${c.year} ${c.make}</div>
       <div class="car-model">${c.model}</div>
       <div class="car-stats">${c.hp}hp · ${c.drivetrain} · ${fmt(c.price)}</div>
@@ -2868,7 +2957,7 @@ function renderGarageSelected() {
   }).join('');
 
   panel.innerHTML = `
-    <div class="sel-silhouette">${SILHOUETTES[c.body] || SILHOUETTES.coupe}</div>
+    <div class="sel-silhouette">${carPic(c)}</div>
     <div class="sel-name">${c.year} ${c.make}<br>${c.model.toUpperCase()}</div>
     <div class="sel-variant">${FLAGS[c.country] || ''} · ${c.body.toUpperCase()}</div>
     <div class="specs">
@@ -2903,7 +2992,7 @@ document.getElementById('garageLoadMore')?.addEventListener('click', () => {
   if (!sel) return;
   countries.forEach(co => {
     const o = document.createElement('option');
-    o.value = co; o.textContent = `${FLAGS[co] || ''} ${co}`;
+    o.value = co; o.textContent = COUNTRY_NAMES[co] || co;
     sel.appendChild(o);
   });
 })();
@@ -2976,8 +3065,11 @@ async function loadSubmissions() {
 async function loadUserState() {
   if (!currentUserId || !TODAY) return;
   const { data: mySub } = await sb.from('submissions')
-    .select('id').eq('challenge_id', TODAY.id).eq('user_id', currentUserId).single();
+    .select('id, car_id').eq('challenge_id', TODAY.id).eq('user_id', currentUserId).single();
   userSubmissionId = mySub ? mySub.id : null;
+  myCarId = mySub ? mySub.car_id : null;
+  if (myCarId && selectedId === null) selectedId = myCarId;
+  renderSteps();
   const { data: myVotes } = await sb.from('votes').select('submission_id').eq('user_id', currentUserId);
   if (myVotes) userVotes = new Set(myVotes.map(v => v.submission_id));
 }
@@ -3105,7 +3197,7 @@ function renderGcTrio() {
     if (!c) return '';
     return `<div class="gc-trio-slot filled">
       <div class="slot-number">CAR ${i+1}</div>
-      <div class="slot-silhouette">${SILHOUETTES[c.body]||SILHOUETTES.coupe}</div>
+      <div class="slot-silhouette">${carPic(c)}</div>
       <div class="slot-car-name">${c.year} ${c.make}<br>${c.model.toUpperCase()}</div>
       <div class="slot-price">${fmt(c.price)}</div>
       ${!gcUserSubId ? `<button class="slot-remove-btn" onclick="gcToggleCar(${carId})">✕ REMOVE</button>` : ''}
@@ -3167,7 +3259,7 @@ function renderGcPicker() {
     const gcElig = gcIsEligible(c);
     return `<div class="car-card ${inTrio?'in-trio':''} ${gcElig?'':'ineligible'}" data-gcid="${c.id}" style="position:relative;">
       <div class="car-flag">${FLAGS[c.country]||''}</div>
-      <div class="car-silhouette">${SILHOUETTES[c.body]||SILHOUETTES.coupe}</div>
+      <div class="car-silhouette">${carPic(c)}</div>
       <div class="car-name">${c.year} ${c.make}</div>
       <div class="car-model">${c.model}</div>
       <div class="car-stats">${c.hp}hp · ${c.drivetrain} · ${fmt(c.price)}</div>
@@ -3201,7 +3293,7 @@ function renderGcPicker() {
 // ============ GC SUBMIT ════════════════════════════════════════════════
 document.addEventListener('click', async e => {
   if (e.target.id !== 'gcSubmitBtn' || e.target.disabled) return;
-  if (!currentUser) { document.getElementById('loginModal').classList.add('show'); return; }
+  if (!currentUser) { openLogin(); return; }
   if (!gcChallenge || gcTrio.length !== 3) return;
   const total = gcTrioTotal();
   if (total > gcChallenge.max_price) { showToast('OVER BUDGET'); return; }
@@ -3244,7 +3336,7 @@ function renderGcSubmissions() {
         <div class="gc-sub-meta">${timeAgo(new Date(s.created_at).getTime())} · TOTAL: ${fmt(s.total_price||0)}</div>
         <div class="gc-sub-trio">${cars.map(c => c ? `
           <div class="gc-sub-car">
-            <div class="gc-sub-sil">${SILHOUETTES[c.body]||SILHOUETTES.coupe}</div>
+            <div class="gc-sub-sil">${carPic(c)}</div>
             <div class="gc-sub-carname">${c.year} ${c.make}<br>${c.model.toUpperCase()}</div>
             <div class="gc-sub-price">${fmt(c.price)}</div>
           </div>` : '').join('')}
@@ -3261,7 +3353,7 @@ function renderGcSubmissions() {
 
   container.querySelectorAll('.gc-vote-btn[data-gcsub]').forEach(btn => {
     btn.addEventListener('click', async () => {
-      if (!currentUser) { document.getElementById('loginModal').classList.add('show'); return; }
+      if (!currentUser) { openLogin(); return; }
       const subId = btn.dataset.gcsub;
       if (gcVotes.has(subId)) {
         await sb.from('garage_votes').delete().match({ submission_id: subId, user_id: currentUserId });
@@ -3322,7 +3414,7 @@ async function showProfile(username) {
     if (!carId) return `<div class="garage-slot empty"><div class="slot-number">SLOT ${i+1}</div><div class="slot-silhouette" style="opacity:0.15">${SILHOUETTES.coupe}</div><div class="slot-empty-text">EMPTY</div></div>`;
     const c = CARS.find(x=>x.id===carId);
     if (!c) return '';
-    return `<div class="garage-slot filled"><div class="slot-number">SLOT ${i+1}</div><div class="slot-silhouette">${SILHOUETTES[c.body]||SILHOUETTES.coupe}</div><div class="slot-car-name">${c.year} ${c.make}<br>${c.model.toUpperCase()}</div><div class="slot-specs">${c.hp}hp · ${c.drivetrain} · ${fmt(c.price)}</div></div>`;
+    return `<div class="garage-slot filled"><div class="slot-number">SLOT ${i+1}</div><div class="slot-silhouette">${carPic(c)}</div><div class="slot-car-name">${c.year} ${c.make}<br>${c.model.toUpperCase()}</div><div class="slot-specs">${c.hp}hp · ${c.drivetrain} · ${fmt(c.price)}</div></div>`;
   }).join('');
 }
 document.getElementById('closeProfile').addEventListener('click', () => document.getElementById('profileModal').classList.remove('show'));
@@ -3362,6 +3454,9 @@ async function init() {
   renderGcSubmitBtn();
   tickCountdown();
   setInterval(tickCountdown, 1000);
+  updatePriceLabel();
+  renderCars();
+  renderSteps();
 
   // 2. Then the database, if it answers
   try {
@@ -3392,6 +3487,7 @@ async function init() {
   } catch (e) {
     console.warn('Database unavailable', e);
     document.getElementById('offlineBanner').hidden = false;
+    renderSelected();
   }
 }
 function withTimeout(promise, ms) {
@@ -3496,13 +3592,11 @@ document.addEventListener('DOMContentLoaded', function() {
     <div class="welcome-modal-box">
       <div class="welcome-tag">▶ WELCOME TO</div>
       <div class="welcome-title">PISTON<span>WAVE</span></div>
-      <div class="welcome-body">The daily car challenge platform. Every day a new brief drops — a budget, a drivetrain rule, a mission. <strong>You pick the car you'd choose.</strong> Then vote for the best pick from everyone else.</div>
+      <div class="welcome-body">A new car brief every day.</div>
       <div class="welcome-features">
-        <div class="welcome-feature">A new <strong>Daily Drive</strong> challenge every 24 hours</div>
-        <div class="welcome-feature">Browse and vote on everyone's submissions</div>
-        <div class="welcome-feature">Build your <strong>Personal Garage</strong> — 3 cars that define you</div>
-        <div class="welcome-feature">The <strong>Trio Challenge</strong> — curate a 3-car garage around a daily brief</div>
-        <div class="welcome-feature">All-time best picks live in the <strong>Hall of Fame</strong></div>
+        <div class="welcome-feature"><strong>PICK</strong> the car you would choose</div>
+        <div class="welcome-feature"><strong>RACE</strong> it in 3D</div>
+        <div class="welcome-feature"><strong>VOTE</strong> on everyone else's</div>
       </div>
       <button class="welcome-go-btn" id="welcomeGoBtn">LET'S GO ▶</button>
     </div>
