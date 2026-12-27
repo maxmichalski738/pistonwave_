@@ -17,7 +17,7 @@ function studio(renderer) {
   return new THREE.PMREMGenerator(renderer).fromScene(room, .02).texture;
 }
 
-export function createPainter() {
+export function createPainter(turn = .74, lift = .27) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setSize(W, H, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -33,7 +33,7 @@ export function createPainter() {
   grad.addColorStop(0, 'rgba(0,0,0,.85)'); grad.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(3, 5.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = .01; scene.add(shadow);
-  const dir = new THREE.Vector3(-Math.sin(.95), .25, Math.cos(.95)).normalize();
+  const dir = new THREE.Vector3(-Math.sin(turn), lift, Math.cos(turn)).normalize();
 
   return function paint(car) {
     const m = makeCar(car); scene.add(m.root);

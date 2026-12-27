@@ -931,6 +931,17 @@ body.has-bar .toast.show { bottom: 160px; }
 body.has-bar.bar-mini { padding-bottom: 60px; }
 body.has-bar.bar-mini .toast.show { bottom: 64px; }
 @media (prefers-reduced-motion: reduce) { .path-next, .path-next i, .path-info.cheer { animation: none; } }
+.path-end { flex: none; min-height: 60px; min-width: 130px; background: transparent; border: 2px solid var(--yellow); color: var(--yellow); font: 700 22px Rajdhani, sans-serif; letter-spacing: 2px; cursor: pointer; }
+.path-end[hidden] { display: none; }
+@media (max-width: 700px) { .path-end { width: 100%; min-height: 48px; font-size: 19px; } body.has-bar.bar-end { padding-bottom: 245px; } body.has-bar.bar-end .toast.show { bottom: 255px; } }
+.done-screen { position: fixed; inset: 0; z-index: 1500; background: radial-gradient(ellipse at 50% 120%, #4b1178 0%, #150035 55%, #07000f 100%); display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; overflow: auto; }
+.done-screen[hidden] { display: none; }
+.done-flag { font-size: 64px; margin-bottom: 18px; }
+.done-screen h2 { font: 30px/1.5 'Press Start 2P', monospace; color: var(--yellow); margin: 0 0 18px; }
+.done-screen p { font: 600 22px/1.5 Rajdhani, sans-serif; color: var(--white); margin: 0 0 12px; }
+.done-next b { color: var(--cyan); }
+.done-screen button { margin-top: 26px; min-height: 52px; padding: 0 24px; background: transparent; border: 2px solid var(--cyan); color: var(--cyan); font: 700 18px Rajdhani, sans-serif; letter-spacing: 1px; cursor: pointer; }
+@media (max-width: 500px) { .done-screen h2 { font-size: 21px; } }
 .car-card.in-trio { padding-bottom: 34px; }
 .car-card.in-trio .car-trio-badge { bottom: 8px; }
 </style>
@@ -1196,7 +1207,17 @@ body.has-bar.bar-mini .toast.show { bottom: 64px; }
     <div class="path-row">
       <p class="path-info" id="pathInfo" aria-live="polite"></p>
       <button type="button" class="path-next" id="pathNext"><span></span><i aria-hidden="true">▶</i></button>
+      <button type="button" class="path-end" id="pathEnd" hidden>FINISH</button>
     </div>
+  </div>
+</div>
+<div class="done-screen" id="doneScreen" role="dialog" aria-modal="true" aria-labelledby="doneTitle" hidden>
+  <div class="done-inner">
+    <div class="done-flag" aria-hidden="true">🏁</div>
+    <h2 id="doneTitle">THANKS FOR PLAYING</h2>
+    <p>Check back in tomorrow for the next day's brief.</p>
+    <p class="done-next">NEXT BRIEF IN <b id="doneClock"></b></p>
+    <button type="button" id="doneBack">BACK TO THE SITE</button>
   </div>
 </div>
 <footer>PISTONWAVE :: A DAILY CAR CHALLENGE :: VOTING + GARAGES IN BETA :: <a href="sounds/CREDITS.md" style="color:inherit">SOUND CREDITS</a></footer>
@@ -2514,13 +2535,13 @@ function raceRivals(mine) {
   const others = submissions.filter(s => s.user_id !== currentUserId).map(s => ({ s, k: rnd() })).sort((a, b) => a.k - b.k);
   for (const { s } of others) {
     const car = CARS.find(x => x.id === s.car_id);
-    if (car && !used.has(car.id) && rivals.length < 3) { used.add(car.id); rivals.push({ car, who: cleanName(s.username).toUpperCase() }); }
+    if (car && !used.has(car.id) && rivals.length < 4) { used.add(car.id); rivals.push({ car, who: cleanName(s.username).toUpperCase() }); }
   }
   // house cars that fit today's brief, close to yours on pace so it is a race
   const pace = c => c.hp / (c.weight + 80);
   let pool = CARS.filter(c => !used.has(c.id) && isEligible(c) && pace(c) > pace(mine) * .75 && pace(c) < pace(mine) * 1.3);
   if (pool.length < 8) pool = CARS.filter(c => !used.has(c.id) && isEligible(c));
-  while (rivals.length < 3 && pool.length) {
+  while (rivals.length < 4 && pool.length) {
     const car = pool.splice(Math.floor(rnd() * pool.length), 1)[0];
     if (rivals.some(r => r.car.make === car.make)) continue;
     rivals.push({ car, who: 'HOUSE CAR' });
@@ -2533,7 +2554,7 @@ async function startRace(c, next) {
   if (btn) { btn.disabled = true; btn.textContent = 'LOADING 3D...'; }
   try {
     raceModule = raceModule || await import('./race.js');
-    raceModule.open({ mine: c, rivals: raceRivals(c), next });
+    raceModule.open({ mine: c, rivals: raceRivals(c), next, theme: TODAY?.title });
     if (next && TODAY) { localStorage.setItem('pw_raced_' + TODAY.id, '1'); renderSteps(); }
   } catch (e) {
     console.error(e);
@@ -2608,7 +2629,7 @@ function barState(done) {
     if (sel && isEligible(sel)) return go('LOCK IN AND RACE', lockInAndRace, 'You chose the ' + name(sel) + '.');
     return go('PICK YOUR CAR', toCars('todayFilters'), 'Tap any car below. It has to fit the brief.', true);
   }
-  if (stage === 'race') return go('RACE MY CAR', raceStep, 'The ' + name(mine) + ' is locked in. Three rivals are waiting.');
+  if (stage === 'race') return go('RACE MY CAR', raceStep, 'The ' + name(mine) + ' is locked in. The ghost rivals are waiting.');
   if (stage === 'vote') {
     if (done.vote && done.trio) return go('BACK TO TODAY', () => switchTab('today'), 'Vote counted. Trio is already in.', true);
     if (done.vote) return go('NEXT: TRIO', toTrio, 'Vote counted. Next: build a 3-car garage.');
@@ -2662,7 +2683,30 @@ function renderSteps() {
   const btn = document.getElementById('pathNext');
   btn.firstElementChild.textContent = st.label;
   btn.className = 'path-next' + (st.quiet ? ' quiet' : '');
+  document.getElementById('pathEnd').hidden = st.stage !== 'end';
+  document.body.classList.toggle('bar-end', st.stage === 'end');
 }
+// ============ END OF THE DAY ============
+let doneTimer = 0;
+function showDone() {
+  const tick = () => {
+    const left = Math.max(0, new Date(TODAY.closes_at) - Date.now() + 1000);
+    const h = Math.floor(left / 3600000), m = Math.floor(left / 60000) % 60;
+    document.getElementById('doneClock').textContent = left > 1000 ? h + 'H ' + String(m).padStart(2, '0') + 'M' : 'NOW. REFRESH THE PAGE';
+  };
+  tick(); doneTimer = setInterval(tick, 15000);
+  document.getElementById('doneScreen').hidden = false;
+  document.body.style.overflow = 'hidden';
+  document.getElementById('doneBack').focus();
+}
+function hideDone() {
+  clearInterval(doneTimer);
+  document.getElementById('doneScreen').hidden = true;
+  document.body.style.overflow = '';
+  switchTab('today');
+}
+document.getElementById('pathEnd').addEventListener('click', showDone);
+document.getElementById('doneBack').addEventListener('click', hideDone);
 document.getElementById('pathNext').addEventListener('click', () => { if (barAction) barAction(); renderSteps(); });
 document.querySelectorAll('#pathBar [data-stage]').forEach(b => b.addEventListener('click', () => {
   const [id, , tab] = STAGES.find(x => x[0] === b.dataset.stage);
