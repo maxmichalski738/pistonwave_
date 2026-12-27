@@ -838,6 +838,15 @@ footer { text-align: center; padding: 30px; color: rgba(255, 255, 255, 0.4); fon
   .car-name { font-size: 13px; }
   .gc-trio-slot .slot-car-name { font-size: 5px; }
 }
+.btn-race{display:block;width:100%;min-height:48px;margin:0 0 10px;background:transparent;border:2px solid var(--cyan);color:var(--cyan);font-family:'Press Start 2P',monospace;font-size:11px;cursor:pointer}
+.btn-race:hover{background:rgba(0,240,255,.12)}
+.filters-toggle{display:none}
+.car-silhouette,.sel-silhouette,.sub-silhouette{overflow:hidden}
+.car-silhouette svg{max-width:100%;max-height:100%}
+@media (max-width:700px){
+  .filters-toggle{display:block;width:100%;min-height:44px;background:transparent;border:1px solid rgba(0,240,255,.5);color:var(--cyan);font-family:VT323,monospace;font-size:20px;letter-spacing:2px}
+  #todayFilters:not(.open) > :not(#searchInput):not(.filters-toggle){display:none}
+}
 </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -865,7 +874,8 @@ footer { text-align: center; padding: 30px; color: rgba(255, 255, 255, 0.4); fon
 </nav>
 
 <main>
-  <div class="proto-banner">▼ BETA — LIVE DATA · VOTES SAVE · REAL LEADERBOARD ▼</div>
+  <div class="proto-banner">▼ BETA ▼</div>
+  <div class="proto-banner" id="offlineBanner" role="status" hidden>VOTING AND SAVING ARE OFFLINE RIGHT NOW. YOU CAN STILL PICK A CAR AND RACE IT.</div>
 
   <!-- TAB: TODAY'S DRIVE -->
   <section id="tab-today" class="tab-section active">
@@ -882,8 +892,9 @@ footer { text-align: center; padding: 30px; color: rgba(255, 255, 255, 0.4); fon
 
     <div class="picker-grid">
       <section>
-        <div class="filters">
+        <div class="filters" id="todayFilters">
           <input type="text" id="searchInput" placeholder="Search make, model, year...">
+          <button type="button" class="filters-toggle" aria-expanded="false" onclick="this.setAttribute('aria-expanded', document.getElementById('todayFilters').classList.toggle('open'))">FILTERS AND SORT ▾</button>
           <select id="filterCountry">
             <option value="">All countries</option>
           </select>
@@ -946,32 +957,8 @@ footer { text-align: center; padding: 30px; color: rgba(255, 255, 255, 0.4); fon
 
   <!-- TAB: HALL OF FAME -->
   <section id="tab-fame" class="tab-section">
-    <div class="fame-hero">
-      <div class="fame-tag">▶ YESTERDAY'S WINNER · CHALLENGE 000</div>
-      <h1 class="fame-title">BANK HOLIDAY ROADSTER</h1>
-      <p style="font-size:20px;line-height:1.45;max-width:900px;color:rgba(244,244,255,0.85);">
-        £5,000 to find the best little drop-top for a sunny weekend. Bonus marks for not falling apart between Calais and Cannes.
-      </p>
-      <div class="fame-grid">
-        <div class="fame-winner-card">
-          <div class="fame-winner-user">→ NIGHTSHIFT_88</div>
-          <div class="fame-trophy">▣ 247 VOTES · CROWNED</div>
-          <div style="height:90px;margin-bottom:12px;" id="fameWinnerSilhouette"></div>
-          <div style="font-family:'Press Start 2P',monospace;font-size:13px;color:var(--yellow);letter-spacing:2px;line-height:1.5;" id="fameWinnerName"></div>
-          <div style="font-family:VT323,monospace;font-size:20px;color:var(--cyan);letter-spacing:2px;margin:6px 0 14px;" id="fameWinnerSpecs"></div>
-          <div class="fame-curator">
-            The MX-5 is the obvious answer, the right answer, and the boring answer. Doesn't matter — under five grand it's the most reliable smile-per-mile thing on the planet. Three cans of WD40, a bottle of brake fluid, you're sorted to the south of France. Well done.
-          </div>
-        </div>
-        <div>
-          <h3 style="font-family:VT323,monospace;color:var(--magenta);font-size:24px;letter-spacing:3px;margin-bottom:10px;">RUNNERS UP</h3>
-          <div id="fameRunners" class="fame-runners" style="grid-template-columns:1fr;"></div>
-        </div>
-      </div>
-    </div>
-    <p style="text-align:center;color:rgba(255,255,255,0.45);font-family:VT323,monospace;font-size:18px;letter-spacing:2px;">
-      ▣ AS WE ROLL ON, THE HALL OF FAME GROWS. CHECK BACK DAILY.
-    </p>
+    <div class="submissions-header"><h2>HALL OF FAME</h2></div>
+    <div id="fameList" class="submissions-grid"></div>
   </section>
 
   <!-- TAB: GARAGE -->
@@ -979,7 +966,7 @@ footer { text-align: center; padding: 30px; color: rgba(255, 255, 255, 0.4); fon
     <div class="hero garage-hero">
       <div class="hero-tag">▶ YOUR GARAGE</div>
       <h1 class="hero-title">3 CARS. YOUR RULES.</h1>
-      <p class="hero-body">Pick three cars that define you. On garage challenge days, only your garage cars are eligible.</p>
+      <p class="hero-body">Pick three cars that define you.</p>
     </div>
 
     <div class="garage-slots" id="garageSlots">
@@ -1121,7 +1108,7 @@ footer { text-align: center; padding: 30px; color: rgba(255, 255, 255, 0.4); fon
     <p>Pick a username and password. We don't need your email — we don't even want it. First time? We'll just spin up the account on the spot.</p>
     <form class="modal-form" id="loginForm">
       <input type="text" name="username" placeholder="Username" required maxlength="20">
-      <input type="password" name="password" placeholder="Password" required minlength="3">
+      <input type="password" name="password" placeholder="Password (6+ characters)" required minlength="6">
       <button type="submit" class="btn-submit">LET ME IN</button>
     </form>
   </div>
@@ -1151,7 +1138,9 @@ footer { text-align: center; padding: 30px; color: rgba(255, 255, 255, 0.4); fon
       </div>
     </div>
     <p class="duel-rules">Most votes by midnight wins the day. Good luck out there.</p>
+    <button class="btn-race" id="raceLocked" type="button">▶ RACE IT IN 3D</button>
     <button class="btn-submit" id="closeSubmit">SEE THE COMPETITION →</button>
+    <button class="btn-race" id="shareLocked" type="button">SHARE MY PICK</button>
   </div>
 </div>
 
@@ -1161,7 +1150,7 @@ footer { text-align: center; padding: 30px; color: rgba(255, 255, 255, 0.4); fon
 // ============ DATA ============
 const SUPABASE_URL = 'https://ptmfshtisnjipsfwxfcu.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB0bWZzaHRpc25qaXBzZnd4ZmN1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc1NTY5NzAsImV4cCI6MjA5MzEzMjk3MH0.HmALfJmhECeFRwPrcNnv50lOtgu8uqNllH8T7LEC0-U';
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const sb = window.supabase ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 let TODAY = null;
 
 const SILHOUETTES = {
@@ -2229,8 +2218,12 @@ const CARS = [
 
 
 
+const DUPES = new Set();
+{ const seen = new Set(); CARS.forEach(c => { const k = (c.year + c.make + c.model).toLowerCase(); seen.has(k) ? DUPES.add(c.id) : seen.add(k); }); }
+
 // ============ STATE ============
 const fmt = n => '£' + n.toLocaleString();
+const cleanName = u => String(u || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 20);
 let selectedId = null;
 let currentUser = null;
 let currentUserId = null;
@@ -2309,7 +2302,7 @@ function renderCars() {
   const priceMax = parseInt(document.getElementById('priceMax').value) || 500000;
   sortBy = document.getElementById('sortBy').value;
 
-  let list = CARS.filter(c => {
+  let list = CARS.filter(c => !DUPES.has(c.id)).filter(c => {
     const text = `${c.year} ${c.make} ${c.model}`.toLowerCase();
     if (q && !text.includes(q)) return false;
     if (country && c.country !== country) return false;
@@ -2359,6 +2352,7 @@ function renderCars() {
       selectedId = parseInt(el.dataset.id);
       renderCars();
       renderSelected();
+      if (window.innerWidth <= 900) document.getElementById('selectedPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   });
 }
@@ -2396,6 +2390,7 @@ function renderSelected() {
     <div class="eligibility ${elig ? '' : 'fail'}">
       ${elig ? '> ELIGIBLE FOR THIS CHALLENGE' : '> INELIGIBLE: ' + reasons.join(' · ')}
     </div>
+    <button class="btn-race" id="raceBtn" type="button">▶ RACE IT IN 3D</button>
     <button class="btn-submit" id="submitPick" ${(TODAY && elig && !alreadySubmitted) ? '' : 'disabled'}>
       ${!TODAY ? 'LOADING...' : alreadySubmitted ? 'ALREADY SUBMITTED' : elig ? 'SUBMIT THIS PICK' : 'INELIGIBLE'}
     </button>
@@ -2406,6 +2401,7 @@ function renderSelected() {
       return `<button class="btn-garage-add full" id="garageQuickAdd">GARAGE FULL — SWAP IN GARAGE TAB</button>`;
     })()}
   `;
+  document.getElementById('raceBtn').addEventListener('click', () => startRace(c));
   const btn = document.getElementById('submitPick');
   if (btn && !btn.disabled) btn.addEventListener('click', submitPick);
   const gaBtn = document.getElementById('garageQuickAdd');
@@ -2415,6 +2411,41 @@ function renderSelected() {
       if (slot >= 0) saveToGarage(slot, c.id);
     });
   }
+}
+
+// ============ RACE ============
+// Rivals: other players' picks for today if there are any, topped up with house cars.
+function raceRivals(mine) {
+  const rivals = [], used = new Set([mine.id]);
+  const rnd = _rng(_seed(new Date().toISOString().slice(0,10)) * 31 + mine.id);
+  const others = submissions.filter(s => s.user_id !== currentUserId).map(s => ({ s, k: rnd() })).sort((a, b) => a.k - b.k);
+  for (const { s } of others) {
+    const car = CARS.find(x => x.id === s.car_id);
+    if (car && !used.has(car.id) && rivals.length < 3) { used.add(car.id); rivals.push({ car, who: cleanName(s.username).toUpperCase() }); }
+  }
+  // house cars that fit today's brief, close to yours on pace so it is a race
+  const pace = c => c.hp / (c.weight + 80);
+  let pool = CARS.filter(c => !used.has(c.id) && isEligible(c) && pace(c) > pace(mine) * .75 && pace(c) < pace(mine) * 1.3);
+  if (pool.length < 8) pool = CARS.filter(c => !used.has(c.id) && isEligible(c));
+  while (rivals.length < 3 && pool.length) {
+    const car = pool.splice(Math.floor(rnd() * pool.length), 1)[0];
+    if (rivals.some(r => r.car.make === car.make)) continue;
+    rivals.push({ car, who: 'HOUSE CAR' });
+  }
+  return rivals;
+}
+let raceModule = null;
+async function startRace(c) {
+  const btn = document.getElementById('raceBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'LOADING 3D...'; }
+  try {
+    raceModule = raceModule || await import('./race.js');
+    raceModule.open({ mine: c, rivals: raceRivals(c), title: TODAY ? TODAY.title : '' });
+  } catch (e) {
+    console.error(e);
+    showToast('COULD NOT LOAD THE RACE - CHECK YOUR CONNECTION', 4000);
+  }
+  if (btn) { btn.disabled = false; btn.textContent = '▶ RACE IT IN 3D'; }
 }
 
 // ============ SUBMIT ============
@@ -2440,8 +2471,9 @@ async function submitPick() {
   renderSubmissions();
   renderSelected();
   updateSubBadge();
-  setTimeout(() => showShareCard(c), 600);
+  lastLocked = c;
 }
+let lastLocked = null;
 function showShareCard(car) {
   if (!TODAY) return;
   const num = String(TODAY.number).padStart(3, '0');
@@ -2491,7 +2523,7 @@ function renderSubmissions() {
     }
     return `<div class="sub-card ${isYours ? 'your-pick' : ''} ${rankCls}">
       <div class="sub-rank">${rankIcon}</div>
-      <div class="sub-user username-link" onclick="showProfile('${s.username||''}')" >→ ${(s.username||'').toUpperCase()}</div>
+      <div class="sub-user username-link" onclick="showProfile('${cleanName(s.username)}')" >→ ${cleanName(s.username).toUpperCase()}</div>
       <div class="sub-time">${timeAgo(new Date(s.created_at).getTime())}</div>
       <div class="sub-silhouette">${SILHOUETTES[c.body] || SILHOUETTES.coupe}</div>
       <div class="sub-car-name">${c.year} ${c.make} ${c.model}</div>
@@ -2562,30 +2594,32 @@ function updateSubBadge() {
 
 // ============ FAME RENDER ============
 async function renderFame() {
-  const { data: winners } = await sb.from('winners')
-    .select('*, challenges(title, number)')
-    .order('created_at', { ascending: false })
-    .limit(10);
-  if (!winners || winners.length === 0) return;
-  const top = winners[0];
-  const winnerCar = CARS.find(x => x.id === top.car_id);
-  if (winnerCar) {
-    document.getElementById('fameWinnerSilhouette').innerHTML = SILHOUETTES[winnerCar.body] || SILHOUETTES.coupe;
-    document.getElementById('fameWinnerName').innerHTML = `${winnerCar.year} ${winnerCar.make.toUpperCase()}<br>${winnerCar.model.toUpperCase()}`;
-    document.getElementById('fameWinnerSpecs').textContent = `${FLAGS[winnerCar.country]||''} · ${winnerCar.hp}hp · ${winnerCar.drivetrain} · ${fmt(winnerCar.price)}`;
-  }
-  const runners = document.getElementById('fameRunners');
-  runners.innerHTML = (winners.slice(1) || []).map((w, i) => {
+  const box = document.getElementById('fameList');
+  const say = t => { box.innerHTML = `<p style="grid-column:1/-1;font-family:VT323,monospace;font-size:22px;letter-spacing:2px;text-align:center;padding:32px 0;">${t}</p>`; };
+  if (!sb) return say('OFFLINE RIGHT NOW.');
+  say('LOADING...');
+  const today = new Date().toISOString().slice(0,10);
+  const { data, error } = await sb.from('submissions').select('*')
+    .lt('challenge_id', today).gt('votes_count', 0)
+    .order('challenge_id', { ascending: false }).order('votes_count', { ascending: false }).order('created_at').limit(300);
+  if (error) return say('OFFLINE RIGHT NOW.');
+  const winners = [], seen = new Set();
+  (data || []).forEach(w => {
+    if (!/^\d{4}-\d\d-\d\d$/.test(w.challenge_id) || seen.has(w.challenge_id)) return;
+    seen.add(w.challenge_id); winners.push(w);
+  });
+  if (!winners.length) return say('NO WINNERS YET. THE FIRST PICK WITH A VOTE GOES HERE.');
+  box.innerHTML = winners.slice(0, 30).map(w => {
     const c = CARS.find(x => x.id === w.car_id);
     if (!c) return '';
-    const medal = ['SILVER', 'BRONZE', '4TH', '5TH'][i] || `${i+2}TH`;
-    return `<div class="sub-card" style="position:relative;">
-      <div class="sub-rank" style="color:rgba(255,255,255,0.45);">${medal}</div>
-      <div class="sub-user">→ ${(w.username||'').toUpperCase()}</div>
+    const ch = generateDailyChallenge(w.challenge_id);
+    return `<div class="sub-card gold">
+      <div class="sub-time">${w.challenge_id} · ${ch.title}</div>
+      <div class="sub-user">→ ${cleanName(w.username).toUpperCase()}</div>
       <div class="sub-silhouette">${SILHOUETTES[c.body] || SILHOUETTES.coupe}</div>
       <div class="sub-car-name">${c.year} ${c.make} ${c.model}</div>
       <div class="sub-specs">${FLAGS[c.country]} · ${c.hp}hp · ${c.drivetrain} · <span class="price">${fmt(c.price)}</span></div>
-      <div class="sub-actions"><div class="vote-count">▲ ${w.votes_count||0}</div></div>
+      <div class="sub-actions"><div class="vote-count">▲ ${Number(w.votes_count)||0}</div></div>
     </div>`;
   }).join('');
 }
@@ -2619,6 +2653,7 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
   const fd = new FormData(e.target);
   const username = fd.get('username').trim().toUpperCase();
   const password = fd.get('password');
+  if (!/^[A-Z0-9_]{3,20}$/.test(username)) { showToast('USERNAME: 3-20 LETTERS, NUMBERS OR _', 4000); return; }
   const fakeEmail = username.toLowerCase() + '@pistonwave.com';
   let { data: session, error } = await sb.auth.signInWithPassword({ email: fakeEmail, password });
   if (error) {
@@ -2649,6 +2684,14 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
   renderSelected();
   renderSubmissions();
 });
+document.getElementById('raceLocked').addEventListener('click', () => {
+  document.getElementById('submitModal').classList.remove('show');
+  if (lastLocked) startRace(lastLocked);
+});
+document.getElementById('shareLocked').addEventListener('click', () => {
+  document.getElementById('submitModal').classList.remove('show');
+  if (lastLocked) showShareCard(lastLocked);
+});
 document.getElementById('closeSubmit').addEventListener('click', () => {
   document.getElementById('submitModal').classList.remove('show');
   switchTab('submissions');
@@ -2660,7 +2703,6 @@ document.querySelectorAll('.modal-bg').forEach(bg => {
 // ============ FILTERS ============
 ['searchInput','filterCountry','filterDrivetrain','filterBody','sortBy','hideIneligible'].forEach(id => {
   document.getElementById(id).addEventListener('input', () => { visibleCount = 24; renderCars(); });
-  document.getElementById(id).addEventListener('change', () => { visibleCount = 24; renderCars(); });
 });
 function updatePriceLabel() {
   const mn = parseInt(document.getElementById('priceMin').value)||0;
@@ -2760,7 +2802,7 @@ function renderGaragePicker() {
   const body = document.getElementById('garageFilterBody')?.value || '';
   const sort = document.getElementById('garageSort')?.value || 'default';
 
-  let cars = CARS.filter(c => {
+  let cars = CARS.filter(c => !DUPES.has(c.id)).filter(c => {
     if (search && !`${c.year} ${c.make} ${c.model}`.toLowerCase().includes(search)) return false;
     if (country && c.country !== country) return false;
     if (drivetrain && c.drivetrain !== drivetrain) return false;
@@ -2849,7 +2891,6 @@ function renderGarageSelected() {
   const el = document.getElementById(id);
   if (!el) return;
   el.addEventListener('input', () => { garageVisibleCount = 24; renderGaragePicker(); });
-  el.addEventListener('change', () => { garageVisibleCount = 24; renderGaragePicker(); });
 });
 document.getElementById('garageLoadMore')?.addEventListener('click', () => {
   garageVisibleCount += 24; renderGaragePicker();
@@ -3108,7 +3149,7 @@ function renderGcPicker() {
   const body = document.getElementById('gcFilterBody')?.value||'';
   const sort = document.getElementById('gcSort')?.value||'default';
 
-  let cars = CARS.filter(c => {
+  let cars = CARS.filter(c => !DUPES.has(c.id)).filter(c => {
     if (search && !`${c.year} ${c.make} ${c.model}`.toLowerCase().includes(search)) return false;
     if (country && c.country !== country) return false;
     if (drivetrain && c.drivetrain !== drivetrain) return false;
@@ -3165,10 +3206,10 @@ document.addEventListener('click', async e => {
   const total = gcTrioTotal();
   if (total > gcChallenge.max_price) { showToast('OVER BUDGET'); return; }
   const cars = gcTrio.map(id => CARS.find(x => x.id === id));
-  const { data, error } = await sb.from('garage_submissions').upsert({
+  const { data, error } = await sb.from('garage_submissions').insert({
     challenge_id: gcChallenge.id, user_id: currentUserId, username: currentUser,
     car1_id: gcTrio[0], car2_id: gcTrio[1], car3_id: gcTrio[2], total_price: total
-  }, { onConflict: 'challenge_id,user_id' }).select().single();
+  }).select().single();
   if (error) { showToast('SUBMIT FAILED: ' + error.message); return; }
   gcUserSubId = data.id;
   renderGcTrio();
@@ -3199,7 +3240,7 @@ function renderGcSubmissions() {
     return `<div class="gc-sub-card ${isYours?'your-trio-card':''}">
       <div class="gc-sub-rank ${rankCls}">${rankIcon}</div>
       <div>
-        <div class="gc-sub-user username-link" onclick="showProfile('${s.username||''}')">→ ${(s.username||'').toUpperCase()}</div>
+        <div class="gc-sub-user username-link" onclick="showProfile('${cleanName(s.username)}')">→ ${cleanName(s.username).toUpperCase()}</div>
         <div class="gc-sub-meta">${timeAgo(new Date(s.created_at).getTime())} · TOTAL: ${fmt(s.total_price||0)}</div>
         <div class="gc-sub-trio">${cars.map(c => c ? `
           <div class="gc-sub-car">
@@ -3242,7 +3283,6 @@ function renderGcSubmissions() {
   const el = document.getElementById(id);
   if (!el) return;
   el.addEventListener('input', () => { gcVisibleCount=24; renderGcPicker(); });
-  el.addEventListener('change', () => { gcVisibleCount=24; renderGcPicker(); });
 });
 document.getElementById('gcLoadMore')?.addEventListener('click', () => { gcVisibleCount+=24; renderGcPicker(); });
 (function(){
@@ -3311,33 +3351,51 @@ function tickCountdown() {
 
 // ============ INIT ============
 async function init() {
-  const { data: { session } } = await sb.auth.getSession();
-  if (session?.user) {
-    currentUserId = session.user.id;
-    currentUser = session.user.email.replace('@pistonwave.com', '').toUpperCase();
-    applyUserChip();
-    const _uname = session.user.email.replace('@pistonwave.com', '').toLowerCase();
-    await sb.from('profiles').upsert({ id: currentUserId, username: _uname }, { onConflict: 'id' });
-  }
-  await loadChallenge();
-  await loadSubmissions();
-  loadYesterdaysWinner();
-  await loadUserState();
-  await loadGarage();
-  await loadGcChallenge();
-  await loadGcSubmissions();
-  await loadGcUserState();
+  // 1. Everything that needs no database, straight away
+  loadChallenge();
+  loadGcChallenge();
   renderCars();
   renderSelected();
-  renderFame();
   renderGaragePicker();
   renderGcTrio();
+  renderGcPicker();
   renderGcSubmitBtn();
-  renderGcSubmissions();
-  updateSubBadge();
-  subscribeRealtime();
   tickCountdown();
   setInterval(tickCountdown, 1000);
+
+  // 2. Then the database, if it answers
+  try {
+    if (!sb) throw new Error('library did not load');
+    await withTimeout((async () => {
+      const { error } = await sb.from('submissions').select('id').limit(1);
+      if (error) throw error;
+      const { data: { session } } = await sb.auth.getSession();
+      if (session?.user) {
+        currentUserId = session.user.id;
+        currentUser = session.user.email.split('@')[0].toUpperCase();
+        applyUserChip();
+        await sb.from('profiles').upsert({ id: currentUserId, username: currentUser.toLowerCase() }, { onConflict: 'id' });
+      }
+      await Promise.all([loadSubmissions(), loadGcSubmissions()]);
+      await Promise.all([loadUserState(), loadGarage(), loadGcUserState()]);
+    })(), 8000);
+    loadYesterdaysWinner();
+    renderSelected();
+    renderGaragePicker();
+    renderGcTrio();
+    renderGcPicker();
+    renderGcSubmitBtn();
+    renderGcSubmissions();
+    renderSubmissions();
+    updateSubBadge();
+    subscribeRealtime();
+  } catch (e) {
+    console.warn('Database unavailable', e);
+    document.getElementById('offlineBanner').hidden = false;
+  }
+}
+function withTimeout(promise, ms) {
+  return Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error('timed out')), ms))]);
 }
 init();
 
@@ -3388,7 +3446,7 @@ async function loadYesterdaysWinner() {
   if (!c) return;
   const banner = document.getElementById('yesterdaysWinnerBanner');
   if (!banner) return;
-  banner.innerHTML = `<span class="yb-label">YESTERDAY'S WINNER</span><span class="yb-user">→ ${(w.username||'').toUpperCase()}</span><span class="yb-car">${c.year} ${c.make} ${c.model}</span><span class="yb-votes">▲ ${w.votes_count||0} VOTES</span>`;
+  banner.innerHTML = `<span class="yb-label">YESTERDAY'S WINNER</span><span class="yb-user">→ ${cleanName(w.username).toUpperCase()}</span><span class="yb-car">${c.year} ${c.make} ${c.model}</span><span class="yb-votes">▲ ${w.votes_count||0} VOTES</span>`;
   banner.style.display = 'flex';
 }
 
