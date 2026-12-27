@@ -1,5 +1,8 @@
 // PISTONWAVE 3D race: a coast road in the south of France. Loaded when someone presses a race button.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { makeCar } from './cars3d.js';
+import { choreograph } from './drive.js';
+import { createSound, engineFor } from './sound.js';
 
 const G = 9.81;
 const PAINT = [0xb3101c, 0x123f9c, 0xe8a800, 0xd9dde2];
@@ -29,8 +32,6 @@ track.arcLengthDivisions = 2000;
 const LENGTH = track.getLength();
 const N = 800, DS = LENGTH / N;
 const flat = v => new THREE.Vector3(v.x, 0, v.z).normalize();
-const curvature = [];
-for (let i = 0; i < N; i++) curvature.push(flat(track.getTangentAt(i / N)).angleTo(flat(track.getTangentAt(((i + 4) % N) / N))) / (4 * DS));
 const SAMPLES = Array.from({ length: 480 }, (_, i) => track.getPointAt(i / 480));
 function roadDistance(x, z) {
   let best = 1e12, y = 0;
@@ -38,6 +39,34 @@ function roadDistance(x, z) {
   return { d: Math.sqrt(best), y };
 }
 const sideways = t => new THREE.Vector3(t.z, 0, -t.x).normalize();
+
+// ---------- the racing line: the widest, smoothest way round inside the road ----------
+const CENTRE = Array.from({ length: N }, (_, i) => {
+  const p = track.getPointAt(i / N), n = sideways(track.getTangentAt(i / N));
+  return { x: p.x, z: p.z, nx: n.x, nz: n.z };
+});
+const HALF = 5.1;
+const LINE = (() => {
+  const off = new Float32Array(N), P = i => { const k = ((i % N) + N) % N, c = CENTRE[k]; return [c.x + c.nx * off[k], c.z + c.nz * off[k]]; };
+  for (const step of [32, 16, 8, 4, 2, 1]) {
+    for (let pass = 0; pass < 260; pass++) for (let i = 0; i < N; i += step) {
+      const a = P(i - 2 * step), b = P(i - step), c = P(i + step), d = P(i + 2 * step), k = CENTRE[i];
+      const tx = (4 * (b[0] + c[0]) - a[0] - d[0]) / 6, tz = (4 * (b[1] + c[1]) - a[1] - d[1]) / 6;
+      off[i] = clamp((tx - k.x) * k.nx + (tz - k.z) * k.nz, -HALF, HALF);
+    }
+    const half = step >> 1;                      // fill in the points between before going finer
+    if (half) for (let i = 0; i < N; i += step) off[(i + half) % N] = (off[i] + off[(i + step) % N]) / 2;
+  }
+  return off;
+})();
+// signed curvature of that line: how hard each car has to turn there
+const bend = Array.from({ length: N }, (_, i) => {
+  const P = k => { const j = (k + N) % N, c = CENTRE[j]; return [c.x + c.nx * LINE[j], c.z + c.nz * LINE[j]]; };
+  const a = P(i - 4), b = P(i), c = P(i + 4);
+  const h1 = Math.atan2(b[0] - a[0], b[1] - a[1]), h2 = Math.atan2(c[0] - b[0], c[1] - b[1]);
+  return Math.atan2(Math.sin(h2 - h1), Math.cos(h2 - h1)) / (4 * DS);
+});
+const curvature = bend.map(Math.abs);
 
 // ---------- the result: worked out from the car's own figures ----------
 export function simulate(car) {
@@ -370,157 +399,6 @@ function box(w, h, d, mat, x, y, z) {
   return m;
 }
 
-// ---------- cars ----------
-// metres. body: [position (+ = front), height of bonnet/boot line, half-width]. cabin: [position, roof height]
-const SHAPES = {
-  hatch:    { r: .32, base: .24, roof: .74, body: [[2,.56,.64],[1.82,.72,.82],[1.3,.86,.9],[.5,.95,.91],[-1.2,.99,.91],[-1.85,.98,.86],[-2,.8,.74]], cabin: [[1.12,.9],[.45,1.42],[-.1,1.48],[-1.15,1.45],[-1.75,1.28],[-1.92,.98]] },
-  coupe:    { r: .34, base: .22, roof: .72, body: [[2.28,.5,.62],[2.08,.66,.84],[1.4,.78,.93],[.7,.9,.92],[-.7,.93,.93],[-1.5,.96,.94],[-2.12,.92,.86],[-2.28,.72,.74]], cabin: [[.82,.88],[.05,1.28],[-.45,1.34],[-.95,1.26],[-1.72,.95]] },
-  saloon:   { r: .34, base: .23, roof: .73, body: [[2.4,.55,.66],[2.2,.72,.86],[1.4,.86,.93],[.9,.94,.93],[-1.5,1.03,.93],[-2.2,1.0,.87],[-2.4,.76,.76]], cabin: [[1.05,.94],[.3,1.4],[-.2,1.46],[-.95,1.41],[-1.65,1.02]] },
-  estate:   { r: .34, base: .23, roof: .75, body: [[2.4,.55,.66],[2.2,.72,.86],[1.4,.86,.93],[.9,.94,.93],[-1.6,1.02,.93],[-2.28,1.0,.9],[-2.4,.78,.8]], cabin: [[1.05,.94],[.3,1.42],[-.3,1.48],[-1.9,1.45],[-2.33,1.0]] },
-  roadster: { r: .33, base: .21, roof: 0, body: [[2.08,.46,.6],[1.9,.62,.8],[1.25,.76,.89],[.55,.85,.88],[-.8,.82,.9],[-1.35,.92,.91],[-1.9,.86,.83],[-2.08,.66,.7]], cabin: [[.6,.82],[.22,1.16],[.08,1.17],[.02,1.1]] },
-  supercar: { r: .35, base: .17, roof: .7, body: [[2.32,.34,.66],[2.05,.48,.9],[1.4,.72,.99],[.8,.72,.95],[-.6,.86,.99],[-1.6,.98,1.02],[-2.15,.94,.96],[-2.32,.68,.84]], cabin: [[1.02,.72],[.2,1.12],[-.3,1.17],[-.9,1.06],[-1.75,.95]] },
-  '4x4':    { r: .42, base: .42, roof: .82, body: [[2.3,.9,.76],[2.12,1.1,.93],[1.3,1.18,.97],[-1.8,1.24,.97],[-2.22,1.22,.95],[-2.32,.95,.86]], cabin: [[1.22,1.18],[.78,1.86],[.3,1.93],[-1.95,1.91],[-2.26,1.22]] }
-};
-function lerpTable(table, x, col) {           // table runs from front (+) to back (-)
-  if (x >= table[0][0]) return table[0][col];
-  for (let i = 1; i < table.length; i++) if (x >= table[i][0]) {
-    const [a, b] = [table[i - 1], table[i]];
-    return b[col] + (a[col] - b[col]) * (x - b[0]) / (a[0] - b[0]);
-  }
-  return table[table.length - 1][col];
-}
-// join cross-sections into a smooth skin; each section is half the car, mirrored
-function loft(sections, pick) {
-  const rings = sections.map(({ z, pts }) => {
-    const full = pts.concat(pts.slice(1, -1).reverse().map(([x, y]) => [-x, y]));
-    return full.map(([x, y]) => [x, y, z]);
-  });
-  const M = rings[0].length, pos = [], idx = [[], []];
-  rings.forEach(r => r.forEach(p => pos.push(...p)));
-  for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < M; j++) {
-    const a = i * M + j, b = i * M + (j + 1) % M, c = a + M, d = b + M;
-    const half = j < M / 2 ? j : M - 1 - j;
-    idx[pick ? pick(i, half) : 0].push(a, b, c, b, d, c);
-  }
-  for (const [ring, flip] of [[0, true], [rings.length - 1, false]]) {   // close both ends
-    const centre = pos.length / 3, mid = rings[ring].reduce((s, p) => [s[0] + p[0] / M, s[1] + p[1] / M, s[2] + p[2] / M], [0, 0, 0]);
-    pos.push(...mid);
-    for (let j = 0; j < M; j++) {
-      const a = ring * M + j, b = ring * M + (j + 1) % M;
-      idx[0].push(...(flip ? [centre, b, a] : [centre, a, b]));
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(idx[0].concat(idx[1]));
-  g.addGroup(0, idx[0].length, 0); g.addGroup(idx[0].length, idx[1].length, 1);
-  g.computeVertexNormals();
-  return g;
-}
-function makeWheel(r, mats) {
-  const spin = new THREE.Group(), w = .27;
-  const profile = [[r * .66, -w / 2], [r * .9, -w / 2 - .012], [r * .98, -w * .4], [r, -w * .22], [r, w * .22], [r * .98, w * .4], [r * .9, w / 2 + .012], [r * .66, w / 2]]
-    .map(([x, y]) => new THREE.Vector2(x, y));
-  spin.add(new THREE.Mesh(new THREE.LatheGeometry(profile, 32).rotateZ(Math.PI / 2), mats.rubber));
-  spin.add(new THREE.Mesh(new THREE.CylinderGeometry(r * .66, r * .66, w * .9, 32, 1, true).rotateZ(Math.PI / 2), mats.rim));
-  for (const side of [-1, 1]) {
-    const face = new THREE.Group();
-    face.add(new THREE.Mesh(new THREE.TorusGeometry(r * .63, .018, 8, 32).rotateY(Math.PI / 2), mats.rim));
-    face.add(new THREE.Mesh(new THREE.CylinderGeometry(r * .15, r * .17, .06, 16).rotateZ(Math.PI / 2), mats.rim));
-    for (let i = 0; i < 5; i++) for (const off of [-.11, .11]) {
-      const arm = new THREE.Group(), spoke = box(.035, r * .52, r * .085, mats.rim, 0, r * .38, 0);
-      arm.add(spoke); arm.rotation.x = i * Math.PI * 2 / 5 + off; face.add(arm);
-    }
-    face.add(new THREE.Mesh(new THREE.CylinderGeometry(r * .5, r * .5, .02, 24).rotateZ(Math.PI / 2), mats.disc));
-    face.children[face.children.length - 1].position.x = -side * .07;
-    face.position.x = side * w * .43;
-    spin.add(face);
-  }
-  return spin;
-}
-function makeCar(car, colour) {
-  const s = SHAPES[car.body] || SHAPES.coupe;
-  const root = new THREE.Group(), chassis = new THREE.Group(), wheels = [];
-  const std = o => new THREE.MeshStandardMaterial(o);
-  const mats = {
-    paint: new THREE.MeshPhysicalMaterial({ color: colour, metalness: .5, roughness: .32, clearcoat: 1, clearcoatRoughness: .06, side: THREE.DoubleSide }),
-    glass: new THREE.MeshPhysicalMaterial({ color: 0x1a232b, metalness: .2, roughness: .03, clearcoat: 1, envMapIntensity: 1.6, side: THREE.DoubleSide }),
-    rubber: std({ color: 0x141414, roughness: .92 }), rim: std({ color: 0xc8ccd2, metalness: .95, roughness: .24 }),
-    disc: std({ color: 0x55585e, metalness: .8, roughness: .5 }), trim: std({ color: 0x0c0c0e, roughness: .55, metalness: .2 }),
-    head: std({ color: 0xaab4c0, emissive: 0xbfd4ff, emissiveIntensity: .15, metalness: .9, roughness: .08 }),
-    tail: std({ color: 0x8e0712, emissive: 0xff1220, emissiveIntensity: .35, roughness: .2 })
-  };
-  const front = s.body[0][0], rear = s.body[s.body.length - 1][0], L = front - rear;
-  const axles = [front - L * .19, rear + L * .2], arch = s.r + .07;
-
-  const sections = [];
-  for (let i = 0; i <= 90; i++) {
-    const x = front - L * i / 90;
-    const top = lerpTable(s.body, x, 1), end = Math.min(front - x, x - rear);
-    const w = lerpTable(s.body, x, 2) * (.9 + .1 * smooth(0, .3, end));
-    const low = s.base + .14 * (1 - smooth(0, .45, end));
-    let lift = low;
-    for (const a of axles) if (Math.abs(x - a) < arch) lift = Math.max(lift, s.r + Math.sqrt(arch * arch - (x - a) ** 2));
-    lift = Math.min(lift, top - .1);
-    const h = top - lift;
-    const flare = axles.some(a => Math.abs(x - a) < arch * 1.25) ? .022 : 0;
-    sections.push({ z: x, pts: [[0, low], [w * .58, low], [w * .95 + flare, lift], [w + flare, lift + h * .3], [w * .985 + flare, lift + h * .62], [w * .93, top - .045], [w * .8, top], [w * .4, top + .028], [0, top + .04]] });
-  }
-  chassis.add(new THREE.Mesh(loft(sections), [mats.paint, mats.paint]));
-
-  const cFront = s.cabin[0][0], cRear = s.cabin[s.cabin.length - 1][0], peak = Math.max(...s.cabin.map(c => c[1]));
-  const cab = [];
-  for (let i = 0; i <= 56; i++) {
-    const x = cFront - (cFront - cRear) * i / 56;
-    const belt = lerpTable(s.body, x, 1) - .02, roof = Math.max(lerpTable(s.cabin, x, 1), belt + .03);
-    const w = lerpTable(s.body, x, 2) * .9, rise = clamp((roof - belt) / Math.max(peak - belt, .1), 0, 1);
-    const wt = w * (1 - (1 - (s.roof || .8)) * rise);
-    cab.push({ z: x, roof, belt, pts: [[0, belt - .05], [w, belt - .05], [w * .985, belt + .04], [wt + .02, roof - .085], [wt * .9, roof - .022], [wt * .55, roof + .012], [0, roof + .025]] });
-  }
-  const pillar = (cFront + cRear) / 2 - .12;
-  const skin = loft(cab, (i, j) => {
-    const x = cab[i].z, roofZone = s.roof && cab[i].roof > peak - .1;
-    if (roofZone && j >= 3) return 0;                                 // roof panel
-    if (j === 3 && s.roof) return 0;                                  // roof rail
-    if (Math.abs(x - pillar) < .05 && j >= 1) return 0;               // centre pillar
-    return 1;
-  });
-  chassis.add(new THREE.Mesh(skin, [mats.paint, mats.glass]));
-  if (!s.roof) {
-    for (const x of [-.36, .36]) { chassis.add(box(.42, .5, .16, mats.trim, x, .93, -.55), box(.3, .16, .14, mats.trim, x, 1.2, -.6)); }
-    chassis.add(box(1.5, .05, 1.0, mats.trim, 0, lerpTable(s.body, -.4, 1) + .035, -.3));
-  }
-
-  const nose = lerpTable(s.body, front, 2), tailW = lerpTable(s.body, rear, 2);
-  const yF = lerpTable(s.body, front - .06, 1), yR = lerpTable(s.body, rear + .06, 1);
-  for (const x of [-1, 1]) {
-    const hl = box(nose * .28, .06, .06, mats.head, x * nose * .6, yF - .07, front - .012); hl.rotation.y = x * .16; chassis.add(hl);
-    const tl = box(tailW * .5, .085, .05, mats.tail, x * tailW * .55, yR - .09, rear + .004); chassis.add(tl);
-    const mx = x * (lerpTable(s.body, cFront - .25, 2) + .08), my = lerpTable(s.body, cFront - .25, 1) + .09;
-    chassis.add(box(.17, .09, .11, mats.paint, mx, my, cFront - .28), box(.12, .04, .05, mats.trim, mx - x * .1, my - .04, cFront - .26));
-    chassis.add(new THREE.Mesh(new THREE.CylinderGeometry(.055, .055, .14, 14).rotateX(Math.PI / 2), mats.rim));
-    chassis.children[chassis.children.length - 1].position.set(x * tailW * .5, s.base + .2, rear + .02);
-    for (const a of axles) chassis.add(box(.06, s.r * 1.5, arch * 1.9, mats.trim, x * (lerpTable(s.body, a, 2) - .38), s.r + .08, a));
-  }
-  chassis.add(box(nose * 1.05, .14, .05, mats.trim, 0, s.base + .24, front - .02), box(nose * 1.3, .05, .1, mats.trim, 0, s.base + .13, front - .09));
-  chassis.add(box(tailW * 1.6, .14, .1, mats.trim, 0, s.base + .17, rear + .04));
-  chassis.add(box(.52, .115, .02, std({ color: 0xf2c200, roughness: .4 }), 0, yR - .27, rear - .012));
-  chassis.add(box(.5, .11, .02, std({ color: 0xf4f4f0, roughness: .4 }), 0, s.base + .34, front - .004));
-  if (car.body === 'supercar') for (const x of [-1, 1]) chassis.add(box(.04, .22, .5, mats.trim, x * lerpTable(s.body, -1.1, 2), .66, -1.1));
-  chassis.traverse(o => { o.castShadow = true; });
-  root.add(chassis);
-
-  for (const [sx, z, isFront] of [[-1, axles[0], true], [1, axles[0], true], [-1, axles[1], false], [1, axles[1], false]]) {
-    const pivot = new THREE.Group(), spin = makeWheel(s.r, mats);
-    pivot.add(spin);
-    pivot.position.set(sx * (lerpTable(s.body, z, 2) - .13), s.r, z);
-    pivot.traverse(o => { o.castShadow = true; });
-    root.add(pivot);
-    wheels.push({ pivot, spin, front: isFront, r: s.r });
-  }
-  return { root, chassis, wheels };
-}
-
 // ---------- the race screen ----------
 const CSS = `
 .pwr{position:fixed;inset:0;z-index:2000;background:#07000f;font-family:Rajdhani,system-ui,sans-serif;color:#f4f4ff;touch-action:none}
@@ -555,7 +433,7 @@ export function open({ mine, rivals, next }) {
   el.className = 'pwr';
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Race');
   el.innerHTML = `<div class="pwr-top"><div class="pwr-board"></div><div class="pwr-btns">
-      <button data-a="close">EXIT</button><button data-a="cam">CAMERA</button><button data-a="skip">SKIP</button></div></div>
+      <button data-a="close">EXIT</button><button data-a="sound"></button><button data-a="cam">CAMERA</button><button data-a="skip">SKIP</button></div></div>
     <div class="pwr-mid">LOADING</div><div class="pwr-speed"><span>0</span><small>MPH</small></div><div class="pwr-bar"><b></b></div>
     <div class="pwr-end"></div>`;
   let renderer;
@@ -576,6 +454,7 @@ export function open({ mine, rivals, next }) {
   const $ = s => el.querySelector(s);
   function close() {
     closed = true;
+    sound?.stop();
     cancelAnimationFrame(raf);
     removeEventListener('resize', resize); removeEventListener('keydown', key);
     scene.traverse(o => { o.geometry?.dispose(); [].concat(o.material || []).forEach(m => { m.map?.dispose(); m.dispose(); }); });
@@ -587,37 +466,64 @@ export function open({ mine, rivals, next }) {
     camera.aspect = el.clientWidth / el.clientHeight; camera.updateProjectionMatrix();
   }
   let clock = -4, last = 0, manual = -1, finished = false, first = true, shot = -1, shotStart = 0;
-  let runners, order, slowest, world;
+  let runners, order, slowest, world, sound = null, path;
+  const soundLabel = () => { const b = $('[data-a=sound]'); if (b) b.textContent = sound?.muted ? 'SOUND: OFF' : 'SOUND: ON'; };
   el.addEventListener('click', e => {
     const a = e.target.dataset.a;
     if (a === 'close') close();
     if (a === 'next') { close(); next.go(); }
     if (!runners) return;
+    if (a === 'sound' && sound) { sound.mute(!sound.muted); soundLabel(); }
     if (a === 'cam') { manual = (Math.max(manual, -1) + 1) % 4; first = true; }
     if (a === 'skip' && !finished) clock = slowest + 1.3;
-    if (a === 'again') { $('.pwr-end').style.display = 'none'; finished = false; clock = -4; first = true; shot = -1; runners.forEach(r => { r.d = 0; }); }
+    if (a === 'again') { sound?.reset(); $('.pwr-end').style.display = 'none'; finished = false; clock = -4; first = true; shot = -1; runners.forEach(r => { r.d = 0; }); }
   });
   addEventListener('resize', resize); addEventListener('keydown', key);
 
   const camPos = new THREE.Vector3(), look = new THREE.Vector3(), prev = new THREE.Vector3(), roadside = new THREE.Vector3();
 
-  function place(r) {
-    const s = at(r.run, clock); r.v = s.v;
-    const u = ((s.d / LENGTH) % 1 + 1) % 1;
-    const p = track.getPointAt(u), t = track.getTangentAt(u), n = sideways(t);
-    r.pos = p.addScaledVector(n, r.lane); r.pos.y += .05; r.tan = t; r.u = u;
+  // where a car is on the road at any moment
+  function spot(r, time) {
+    const d = at(r.run, time).d, u = ((d / LENGTH) % 1 + 1) % 1;
+    const p = track.getPointAt(u), t = track.getTangentAt(u);
+    const off = path(r.i, time);
+    p.addScaledVector(sideways(t), off);
+    return { p, t, u, d, off };
+  }
+  function place(r, dt) {
+    const s = at(r.run, clock), here = spot(r, clock);
+    r.v = s.v;
+    // point the car where it is actually going, not just along the road
+    const ahead = spot(r, clock + .12), behind = spot(r, clock - .12);
+    let dx = ahead.p.x - behind.p.x, dz = ahead.p.z - behind.p.z;
+    if (dx * dx + dz * dz < .04) { dx = here.t.x; dz = here.t.z; }
+    const yaw = Math.atan2(dx, dz);
+    const a2 = spot(r, clock + .55), a1 = spot(r, clock + .3);
+    const yawSoon = Math.atan2(a2.p.x - a1.p.x, a2.p.z - a1.p.z);
+    const moving = r.v > 3;
+    const turnRate = moving ? Math.atan2(Math.sin(yawSoon - yaw), Math.cos(yawSoon - yaw)) / .42 : 0;
+    const accel = (at(r.run, clock + .15).v - r.v) / .15;
+    const lateral = clamp(turnRate * r.v, -11, 11);
+    const k = 1 - Math.exp(-dt * 7);
+    r.steer += ((moving ? clamp(Math.atan(2.6 * turnRate / Math.max(r.v, 6)) * 2.4, -.45, .45) : 0) - r.steer) * k;
+    // the tail steps out a little when a rear-drive car powers out of a bend
+    const slide = r.car.drivetrain === 'RWD' && accel > .6 ? clamp(lateral * .007 * Math.min(1, r.car.hp / 300), -.06, .06) : 0;
+    r.slip += (slide - r.slip) * (1 - Math.exp(-dt * 4));
+    // body weight moving on the springs: leans out of bends, dips under braking
+    const soft = r.car.body === '4x4' ? 1.7 : r.car.body === 'supercar' ? .55 : 1;
+    r.rollV += ((clamp(-lateral * .0042 * soft, -.07, .07) - r.roll) * 60 - r.rollV * 10) * dt; r.roll += r.rollV * dt;
+    r.pitchV += ((clamp(-accel * .0032 * soft, -.035, .035) - r.pitch) * 55 - r.pitchV * 9) * dt; r.pitch += r.pitchV * dt;
+
+    r.pos = here.p; r.pos.y += .05; r.tan = here.t; r.u = here.u; r.off = here.off;
     const m = r.model;
     m.root.position.copy(r.pos);
-    m.root.rotation.set(-Math.asin(clamp(t.y, -1, 1)), Math.atan2(t.x, t.z), 0, 'YXZ');
-    const t2 = track.getTangentAt((u + 7 / LENGTH) % 1);
-    const turn = t.x * t2.z - t.z * t2.x;          // which way the road bends
-    const accel = (at(r.run, clock + .15).v - r.v) / .15;
-    m.chassis.rotation.z += (clamp(-turn * (r.v / 40) * .3, -.045, .045) - m.chassis.rotation.z) * .15;
-    m.chassis.rotation.x += (clamp(-accel * .003, -.03, .03) - m.chassis.rotation.x) * .15;
-    const moved = s.d - r.d; r.d = s.d;
+    m.root.rotation.set(-Math.asin(clamp(here.t.y, -1, 1)), yaw + r.slip, 0, 'YXZ');
+    m.chassis.rotation.z = r.roll; m.chassis.rotation.x = r.pitch;
+    m.mats.tail.emissiveIntensity = accel < -1.5 && clock > 0 ? 2.6 : .35;   // brake lights
+    const moved = here.d - r.d; r.d = here.d; r.accel = accel;
     for (const w of m.wheels) {
       w.spin.rotation.x += moved / w.r;
-      if (w.front) w.pivot.rotation.y = clamp(-turn * 2, -.4, .4);
+      if (w.front) w.pivot.rotation.y = clamp(r.steer - r.slip, -.5, .5);
     }
   }
   // camera shots: behind, low alongside, standing at the roadside, from a helicopter
@@ -637,7 +543,7 @@ export function open({ mine, rivals, next }) {
     const want = new THREE.Vector3(), aim = me.pos.clone().addScaledVector(up, .8);
     let fov = 55;
     if (which === 0) { want.copy(me.pos).addScaledVector(fwd, narrow ? -11 : -7.6).addScaledVector(up, narrow ? 3.7 : 2.3); aim.addScaledVector(fwd, 6); fov = 56 + Math.min(15, me.v * .2); }
-    if (which === 1) { want.copy(me.pos).addScaledVector(side, me.lane > 0 ? 4.6 : -4.6).addScaledVector(fwd, narrow ? 7.5 : 5).addScaledVector(up, .75); fov = 50; }
+    if (which === 1) { want.copy(me.pos).addScaledVector(side, me.off > 0 ? 4.6 : -4.6).addScaledVector(fwd, narrow ? 7.5 : 5).addScaledVector(up, .75); fov = 50; }
     if (which === 2) { want.copy(roadside); fov = clamp(1100 / roadside.distanceTo(me.pos), narrow ? 34 : 20, narrow ? 62 : 46); }
     if (which === 3) { want.copy(me.pos).addScaledVector(fwd, -22).addScaledVector(side, 16).addScaledVector(up, 24); fov = 48; }
     if (which === 4) {
@@ -661,9 +567,16 @@ export function open({ mine, rivals, next }) {
 
   function frame(dt) {
     clock += dt;
-    runners.forEach(place);
+    runners.forEach(r => place(r, dt));
     const me = runners[0];
     director(me, dt);
+    if (sound) {
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+      sound.update(dt, clock, runners.map(r => {
+        const to = r.pos.clone().sub(camera.position), distance = to.length();
+        return { speed: r.v, accel: r.accel, distance, side: to.dot(right) / Math.max(distance, 1) };
+      }), finished);
+    }
     world.sun.position.copy(me.pos).addScaledVector(SUN, 90); world.sun.target.position.copy(me.pos);
     world.sky.position.copy(camera.position);
     world.ripples.offset.x += dt * .006; world.ripples.offset.y += dt * .004;
@@ -690,7 +603,7 @@ export function open({ mine, rivals, next }) {
     if (next) panel.querySelector('[data-a=next]').textContent = next.label;
     panel.querySelectorAll('.pwr-row').forEach((row, i) => {
       row.querySelector('b').textContent = `${order[i].car.year} ${order[i].car.make} ${order[i].car.model}`;
-      row.querySelector('small').textContent = order[i].who;
+      row.querySelector('small').textContent = `${order[i].who} · ${engineFor(order[i].car).label}`;
     });
   }
   function loop(now) {
@@ -706,12 +619,21 @@ export function open({ mine, rivals, next }) {
     runners = entries.map((e, i) => {
       const model = makeCar(e.car, PAINT[i]);
       scene.add(model.root);
-      return { ...e, i, model, run: simulate(e.car), lane: LANES[i], d: 0, v: 0 };
+      return { ...e, i, model, run: simulate(e.car), d: 0, v: 0, accel: 0, steer: 0, slip: 0, roll: 0, rollV: 0, pitch: 0, pitchV: 0 };
     });
     order = [...runners].sort((a, b) => a.run.time - b.run.time);
     slowest = order[order.length - 1].run.time;
+    path = choreograph({
+      count: runners.length, duration: slowest + 14, lanes: LANES, limit: 5.6,
+      distance: (i, t) => at(runners[i].run, t).d,
+      line: d => { const x = (((d / DS) % N) + N) % N, k = x | 0; return LINE[k] + (LINE[(k + 1) % N] - LINE[k]) * (x - k); }
+    });
+    try { sound = createSound(runners.map(r => r.car), runners.map(r => Math.max(...r.run.v))); } catch (e) { console.warn('sound', e); }
+    soundLabel();
+    window.__pwrDebug = () => ({ cars: runners.map(r => ({ d: r.d, off: r.off, v: r.v })), sound: sound?.debug() });
     if (!window.__pwrManual) raf = requestAnimationFrame(loop);
     // lets an automated test jump to any moment
     window.__pwrSeek = (t, cam = -1) => { cancelAnimationFrame(raf); manual = cam; first = true; clock = t - .4; for (let i = 0; i < 8; i++) frame(.05); };
+    window.__pwrStep = dt => frame(dt);
   }, 60);
 }

@@ -925,6 +925,11 @@ body.has-bar .toast.show { bottom: 160px; }
   body.has-bar { padding-bottom: 185px; }
   body.has-bar .toast.show { bottom: 195px; }
 }
+.path-bar.mini { padding: 0 16px env(safe-area-inset-bottom); }
+.path-bar.mini .path-row { display: none; }
+.path-bar.mini .path-pips button { min-height: 44px; }
+body.has-bar.bar-mini { padding-bottom: 60px; }
+body.has-bar.bar-mini .toast.show { bottom: 64px; }
 @media (prefers-reduced-motion: reduce) { .path-next, .path-next i, .path-info.cheer { animation: none; } }
 .car-card.in-trio { padding-bottom: 34px; }
 .car-card.in-trio .car-trio-badge { bottom: 8px; }
@@ -1194,7 +1199,7 @@ body.has-bar .toast.show { bottom: 160px; }
     </div>
   </div>
 </div>
-<footer>PISTONWAVE :: A DAILY CAR CHALLENGE :: VOTING + GARAGES IN BETA</footer>
+<footer>PISTONWAVE :: A DAILY CAR CHALLENGE :: VOTING + GARAGES IN BETA :: <a href="sounds/CREDITS.md" style="color:inherit">SOUND CREDITS</a></footer>
 
 <div class="modal-bg" id="loginModal">
   <div class="modal">
@@ -2296,8 +2301,18 @@ const PAINTED = ['IT', 'UK', 'DE', 'FR', 'JP', 'US', 'SE'];
 function carPic(c) {
   const key = c.body + '_' + (PAINTED.includes(c.country) ? (c.country === 'UK' ? 'GB' : c.country) : 'XX');
   const src = window.CAR_ART && window.CAR_ART[key];
-  return src ? `<img class="car-art" src="${src}" alt="">` : (SILHOUETTES[c.body] || SILHOUETTES.coupe);
+  return src ? `<img class="car-art" data-car="${c.id}" src="${src}" alt="">` : (SILHOUETTES[c.body] || SILHOUETTES.coupe);
 }
+
+// swap in a picture of the actual car, drawn from its 3D model, as each card comes into view
+import('./carpics.js').then(m => m.hydrate(id => CARS.find(c => c.id === id))).catch(e => console.warn('car pictures', e));
+// phones only allow sound after a tap, so get it ready on the first one
+for (const type of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(type, () => {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  window.__pwAudio = window.__pwAudio || new Ctx();
+  if (window.__pwAudio.state !== 'running') window.__pwAudio.resume();
+}, { capture: true, passive: true });
 
 // ============ STATE ============
 const fmt = n => '£' + n.toLocaleString();
@@ -2611,8 +2626,8 @@ function barState(done) {
     if (firstOpen) return go('BACK TO ' + firstOpen[1].toUpperCase(), () => switchTab(firstOpen[2]), 'Trio is in. You skipped a stage.');
   }
   stage = 'end';
-  return mine ? go('SHARE MY PICK', () => showShareCard(mine), 'All four done. New brief tomorrow.', true)
-              : go('BACK TO TODAY', () => switchTab('today'), 'All done. New brief tomorrow.', true);
+  return mine ? go('SHARE MY PICK', () => showShareCard(mine), 'All four done. New brief tomorrow.')
+              : go('BACK TO TODAY', () => switchTab('today'), 'All done. New brief tomorrow.');
 }
 function renderSteps() {
   const bar = document.getElementById('pathBar');
@@ -2629,6 +2644,10 @@ function renderSteps() {
   const st = barState(done);
   barAction = st.run;
   const cheering = Date.now() < cheerUntil;
+  // small (just the progress line) while you are doing a stage; full size when there is a next move
+  const mini = !!st.quiet && !cheering;
+  bar.classList.toggle('mini', mini);
+  document.body.classList.toggle('bar-mini', mini);
   const key = JSON.stringify([st.stage, st.label, st.info, st.quiet, done, cheering && cheer]);
   if (key === barKey) return;
   barKey = key;
