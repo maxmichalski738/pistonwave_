@@ -1,6 +1,6 @@
 // PISTONWAVE courses. Each day's brief picks where the race happens: the French coast, a race circuit,
 // a supermarket car park, a motorway full of traffic, or a country road (with or without snow).
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as THREE from '/vendor/three.module.js';
 
 // ---------- small helpers ----------
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

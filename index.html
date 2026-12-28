@@ -4,9 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PISTONWAVE — A Daily Drive</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rajdhani:wght@400;500;600;700&family=VT323&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/fonts/fonts.css">
 <style>
 :root {
   --bg-deep: #07000f;
@@ -451,6 +449,10 @@ main { padding: 36px 36px 100px; max-width: 1600px; margin: 0 auto; }
   font-weight: 500; padding: 12px 14px; font-size: 16px;
   margin-bottom: 12px; letter-spacing: 1px;
 }
+.modal-form .show-pass { display: flex; gap: 8px; align-items: center; margin: -4px 0 12px; font-size: 15px; cursor: pointer; }
+.modal-form .show-pass input { display: inline; width: auto; margin: 0; }
+.modal .legal-line { font-size: 14px; margin: 14px 0 0; opacity: .8; }
+.modal .legal-line a { color: var(--cyan); }
 .modal-form input:focus { outline: none; border-color: var(--cyan); }
 .submitted-icon { font-family: 'Press Start 2P', monospace; font-size: 48px; color: var(--cyan); margin-bottom: 12px; display: block; }
 
@@ -945,7 +947,7 @@ body.has-bar.bar-mini .toast.show { bottom: 64px; }
 .car-card.in-trio { padding-bottom: 34px; }
 .car-card.in-trio .car-trio-badge { bottom: 8px; }
 </style>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/vendor/supabase.js"></script>
   <script src="car-art.js"></script>
 </head>
 <body>
@@ -961,6 +963,7 @@ body.has-bar.bar-mini .toast.show { bottom: 64px; }
     <a data-tab="gc">Trio</a>
     <a data-tab="gcv">Trio Votes <span id="gcvBadge" style="font-family:VT323,monospace;color:var(--yellow);"></span></a>
     <a data-tab="garage">Garage</a>
+    <a href="/expedition/" style="color:var(--yellow)">Expedition</a>
     <button id="loginBtnMobile" class="nav-mobile-login" style="display:none;">Log in</button>
   </div>
   <button id="loginBtn" class="nav-cta">Log in</button>
@@ -1220,7 +1223,7 @@ body.has-bar.bar-mini .toast.show { bottom: 64px; }
     <button type="button" id="doneBack">BACK TO THE SITE</button>
   </div>
 </div>
-<footer>PISTONWAVE :: A DAILY CAR CHALLENGE :: VOTING + GARAGES IN BETA :: <a href="sounds/CREDITS.md" style="color:inherit">SOUND CREDITS</a></footer>
+<footer>PISTONWAVE :: A DAILY CAR CHALLENGE :: VOTING + GARAGES IN BETA :: <a href="sounds/CREDITS.md" style="color:inherit">SOUND CREDITS</a><br><a href="/privacy" style="color:inherit">PRIVACY</a> :: <a href="/terms" style="color:inherit">TERMS</a> :: <a href="mailto:contact.pistonwave@gmail.com" style="color:inherit">CONTACT</a><br>PISTONWAVE LTD :: REGISTERED IN ENGLAND AND WALES :: COMPANY NO. 17188632</footer>
 
 <div class="modal-bg" id="loginModal">
   <div class="modal">
@@ -1228,15 +1231,30 @@ body.has-bar.bar-mini .toast.show { bottom: 64px; }
     <p>Pick a username and password. We don't need your email — we don't even want it. First time? We'll just spin up the account on the spot.</p>
     <form class="modal-form" id="loginForm">
       <input type="text" name="username" placeholder="Username (letters and numbers)" required maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false">
-      <input type="password" name="password" placeholder="Password (6+ characters)" required minlength="6">
+      <input type="password" name="password" id="loginPassword" placeholder="Password (6+ characters)" required minlength="6" autocomplete="current-password">
+      <label class="show-pass"><input type="checkbox" id="showPass"> Show password</label>
       <p class="form-error" id="loginError" role="alert"></p>
       <button type="submit" class="btn-submit" id="loginSubmit">LET ME IN</button>
       <button type="button" class="link-btn" id="loginCancel">NOT NOW</button>
     </form>
+    <p class="legal-line">No email means no password reset, so save it somewhere. Don't use your real name. Joining means you're 13 or over and agree to the <a href="/terms" target="_blank">Terms</a>. <a href="/privacy" target="_blank">What we keep</a>.</p>
   </div>
 </div>
 
 
+
+<div class="modal-bg" id="accountModal">
+  <div class="modal">
+    <h2 id="accountName">YOUR ACCOUNT</h2>
+    <p id="accountMsg">Signed in on this device.</p>
+    <div class="modal-form">
+      <button type="button" class="btn-submit" id="logoutBtn">LOG OUT</button>
+      <button type="button" class="link-btn" id="deleteBtn">DELETE MY ACCOUNT</button>
+      <button type="button" class="link-btn" id="accountClose">CLOSE</button>
+    </div>
+    <p class="legal-line"><a href="/privacy">Privacy</a> :: <a href="/terms">Terms</a></p>
+  </div>
+</div>
 
 <div class="toast" id="toast"></div>
 
@@ -2893,7 +2911,35 @@ function applyUserChip() {
 }
 
 document.getElementById('loginBtn').addEventListener('click', () => {
-  openLogin();
+  if (currentUser) openAccount(); else openLogin();
+});
+function openAccount() {
+  document.getElementById('accountName').textContent = currentUser;
+  document.getElementById('accountMsg').textContent = 'Signed in on this device.';
+  const del = document.getElementById('deleteBtn'); del.textContent = 'DELETE MY ACCOUNT'; del.dataset.sure = '';
+  document.getElementById('accountModal').classList.add('show');
+}
+async function leave() {
+  try { await withTimeout(sb.auth.signOut(), 8000); } catch (e) { console.warn(e); }
+  Object.keys(localStorage).filter(k => k.startsWith('pw')).forEach(k => localStorage.removeItem(k));
+  location.href = '/';
+}
+document.getElementById('accountClose').addEventListener('click', () => document.getElementById('accountModal').classList.remove('show'));
+document.getElementById('logoutBtn').addEventListener('click', leave);
+document.getElementById('showPass').addEventListener('change', e => { document.getElementById('loginPassword').type = e.target.checked ? 'text' : 'password'; });
+document.getElementById('deleteBtn').addEventListener('click', async e => {
+  const del = e.target, msg = document.getElementById('accountMsg');
+  if (!del.dataset.sure) {                                  // two presses, so nobody does it by accident
+    del.dataset.sure = '1'; del.textContent = 'PRESS AGAIN TO DELETE FOR GOOD';
+    msg.textContent = 'This removes your account, picks, votes, garage and expedition runs. It cannot be undone.';
+    return;
+  }
+  del.disabled = true;
+  let failed = true;
+  try { failed = !!(await withTimeout(sb.rpc('delete_my_account'), 10000)).error; } catch (err) { console.warn(err); }
+  del.disabled = false;
+  if (failed) { msg.textContent = 'That did not work. Email contact.pistonwave@gmail.com with your username and we will delete it for you.'; return; }
+  await leave();
 });
 let pendingAfterLogin = null;
 function openLogin(then) {
@@ -2911,6 +2957,7 @@ async function doLogin(username, password) {
   const fakeEmail = username.toLowerCase() + '@pistonwave.com';
   let { data, error } = await withTimeout(sb.auth.signInWithPassword({ email: fakeEmail, password }), 10000);
   if (error) {
+    if (/FUCK|CUNT|SHIT|NIGG|FAGG|RAPE|NAZI|HITLER|WANK/i.test(username)) return 'Pick a different username.';
     const up = await withTimeout(sb.auth.signUp({ email: fakeEmail, password }), 10000);
     if (up.error) {
       const msg = up.error.message || '';
@@ -3638,6 +3685,7 @@ async function init() {
         applyUserChip();
         await sb.from('profiles').upsert({ id: currentUserId, username: currentUser.toLowerCase() }, { onConflict: 'id' });
       }
+      if (new URLSearchParams(location.search).get('account') === '1') { if (currentUser) openAccount(); else openLogin(openAccount); }
       await Promise.all([loadSubmissions(), loadGcSubmissions()]);
       await Promise.all([loadUserState(), loadGarage(), loadGcUserState()]);
     })(), 8000);

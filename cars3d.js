@@ -1,7 +1,7 @@
 // PISTONWAVE car models. One builder used by both the race and the car pictures.
 // Closed cars are built from their blueprint (body.js); open-wheelers are built here.
 // No badges or logos: shapes only.
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as THREE from '/vendor/three.module.js';
 import { BLUEPRINTS } from './blueprints.js';
 import { buildBody } from './body.js';
 

@@ -1,7 +1,7 @@
 // PISTONWAVE bodywork. Each car is built from its blueprint (real length, width, height and wheelbase,
 // a side-profile family, and its own front and rear designs). Lights, grilles, vents and door lines are
 // painted straight onto the panels, so nothing floats or bulges. No badges or logos.
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as THREE from '/vendor/three.module.js';
 import { drawDecals } from './faces.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

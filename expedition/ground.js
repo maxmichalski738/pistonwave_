@@ -1,0 +1,145 @@
+// The route itself: height along each road, the bumps in it, the road surfaces and the river.
+import * as THREE from '/vendor/three.module.js';
+import { roadMaps } from './realism.js';
+
+export const TOWN_END = .2;
+export const TARMAC = { ridge: .2, lake: .52 };
+let flatLand = false;
+export const halfWidth = (route, u) => u < TOWN_END ? 3.1 : u < TOWN_END + .03 ? 3.1 - (u - TOWN_END) / .03 * .8 : 2.3;
+let wet = false;
+let side = -1, soil = {}, crossing = { ridge: .484, lake: .556 };
+// each day's setting says which side of the road to use, what the earth is like and where the water is
+export function setGround(o) { side = o.drive === 'right' ? 1 : -1; soil = { dirt: o.dirt, clay: o.clay }; if (o.crossing) crossing = o.crossing; flatLand = !!o.flat; wet = o.weather === 'rain'; Object.assign(TARMAC, o.allTarmac ? { ridge: 2, lake: 2 } : { ridge: .2, lake: .52 }); }
+export const laneOffset = u => side * (u < TOWN_END ? 1.45 : u < TOWN_END + .035 ? 1.45 * (1 - (u - TOWN_END) / .035) : 0);
+const sm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// Rolling ground, two wheel ruts, and a few large stones. Everything is long and gentle enough to read
+// as a car riding its suspension, never as a buzz.
+export function makeBumps(route, length, rnd) {
+  const stones = [];
+  for (let s = length * (TARMAC[route] + .015), side = 1; s < length * .985; s += 5.5 + rnd() * 5) {
+    const u = s / length; if (Math.abs(u - crossing[route]) < .035) continue;
+    const rough = route === 'ridge' && u < .45 || u > .6;
+    stones.push({ s, lat: side * (.55 + rnd() * .2), h: rough ? .17 + rnd() * .09 : .09 + rnd() * .06, r: 1.0 + rnd() * .35 }); side = -side;
+  }
+  const bump = (u, lat) => {
+    const s = u * length, loose = sm(TARMAC[route], TARMAC[route] + .02, u);
+    if (!loose) return 0;
+    let y = .045 * Math.sin(s * .9) + .03 * Math.sin(s * .47 + lat * 1.3);
+    y -= .085 * Math.exp(-((Math.abs(lat) - .68) ** 2) / .05);
+    for (const k of stones) { if (Math.abs(k.s - s) > k.r) continue; const d = Math.hypot(k.s - s, (lat - k.lat) * 1.35) / k.r; if (d < 1) y += k.h * Math.cos(d * Math.PI / 2) ** 2; }
+    return y * loose;
+  };
+  return { bump, stones };
+}
+
+function surface(kind, rnd) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 512; const g = c.getContext('2d');
+  const base = { tarmac: '#4a4a4e', dirt: soil.dirt || '#75503a', clay: soil.clay || '#83321a' }[kind];
+  g.fillStyle = base; g.fillRect(0, 0, 256, 512);
+  const speck = (n, cols, a, b) => { for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; const r = a + rnd() * (b - a); g.beginPath(); g.ellipse(rnd() * 256, rnd() * 512, r, r * (.5 + rnd() * .7), rnd() * 3, 0, 7); g.fill(); } };
+  if (kind === 'tarmac') {
+    speck(5000, ['rgba(255,255,255,.09)', 'rgba(0,0,0,.18)'], .5, 2);
+    for (const x of [70, 186]) { const gr = g.createLinearGradient(x - 30, 0, x + 30, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.5, 'rgba(0,0,0,.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - 30, 0, 60, 512); }
+    g.fillStyle = '#e9e2c4'; for (let y = 0; y < 512; y += 128) g.fillRect(124, y, 8, 70); g.fillRect(18, 0, 5, 512); g.fillRect(233, 0, 5, 512);
+    g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 1.5; for (let i = 0; i < 9; i++) { let x = rnd() * 256, y = rnd() * 512; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 6; k++) g.lineTo(x += rnd() * 24 - 12, y += rnd() * 16); g.stroke(); }
+    speck(9, ['rgba(30,28,28,.55)'], 6, 16);
+  } else {
+    speck(260, ['rgba(255,220,170,.10)', 'rgba(60,25,10,.13)'], 8, 30);
+    for (const x of [78, 178]) { const gr = g.createLinearGradient(x - 26, 0, x + 26, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.5, kind === 'clay' ? 'rgba(55,12,0,.55)' : 'rgba(70,35,10,.4)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - 26, 0, 52, 512);
+      g.strokeStyle = 'rgba(40,15,5,.22)'; g.lineWidth = 3; for (let y = 0; y < 512; y += 11) { g.beginPath(); g.moveTo(x - 12, y); g.lineTo(x, y + 6); g.lineTo(x + 12, y); g.stroke(); } }
+    speck(1800, ['rgba(255,235,200,.16)', 'rgba(50,25,12,.28)', 'rgba(150,120,95,.35)'], .6, 3);
+    speck(40, ['#80664f', '#957a5e', '#6d5440'], 2, 4.5);
+    if (kind === 'clay') for (let i = 0; i < 7; i++) { g.fillStyle = 'rgba(70,30,14,.85)'; const x = 60 + rnd() * 140, y = rnd() * 512; g.beginPath(); g.ellipse(x, y, 10 + rnd() * 16, 16 + rnd() * 26, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,200,170,.35)'; g.lineWidth = 2; g.stroke(); }
+    speck(90, ['rgba(90,120,40,.55)'], 2, 5);
+  }
+  // ragged edges so the road sinks into the verge instead of looking like tape
+  g.globalCompositeOperation = 'destination-out';
+  for (let y = 0; y < 512; y += 3) for (const x of [0, 256]) { g.beginPath(); g.arc(x, y, (kind === 'tarmac' ? 3 : 7) + rnd() * (kind === 'tarmac' ? 6 : 16), 0, 7); g.fill(); }
+  const maps = roadMaps(c, kind, wet, rnd);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return { map: t, ...maps };
+}
+
+// build the road as a strip that follows every bump the wheels follow
+export function roadMesh(scene, route, curve, yAt, bump, keep, rnd) {
+  const length = curve.getLength(), steps = Math.ceil(length / .22), across = [-1, -.82, -.62, -.42, -.3, -.2, -.1, 0, .1, .2, .3, .42, .62, .82, 1];
+  const mats = {};
+  const matFor = kind => mats[kind] || (mats[kind] = new THREE.MeshStandardMaterial({ ...surface(kind, rnd), roughness: 1, envMapIntensity: 1.25, alphaTest: .5, polygonOffset: true, polygonOffsetFactor: -2 }));
+  const kindAt = u => u < TARMAC[route] ? 'tarmac' : u > .6 && u < .8 ? 'clay' : 'dirt';
+  let cur = null;
+  const flush = () => {
+    if (!cur || cur.rows < 2) return;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(cur.pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(cur.uv, 2)); g.setIndex(cur.idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, matFor(cur.kind)); m.receiveShadow = true; scene.add(m);
+  };
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps, kind = kindAt(u), p = curve.getPointAt(u), t = curve.getTangentAt(u), draw = keep(p);
+    if (!draw) { flush(); cur = null; continue; }
+    const addRow = c => {
+      const half = halfWidth(route, u) + .25;
+      for (const a of across) { const lat = a * half, x = p.x - t.z * lat, z = p.z + t.x * lat; c.pos.push(x, yAt(route, u) + bump(u, lat) + .02 - (Math.abs(a) === 1 ? .12 : 0), z); c.uv.push((a + 1) / 2, u * length / 9); }
+      if (c.rows) { const n = across.length, b = (c.rows - 1) * n; for (let k = 0; k < n - 1; k++) c.idx.push(b + k, b + k + 1, b + n + k, b + k + 1, b + n + k + 1, b + n + k); }
+      c.rows++;
+    };
+    if (!cur || cur.kind !== kind) { if (cur) addRow(cur); flush(); cur = { kind, pos: [], uv: [], idx: [], rows: 0 }; }
+    addRow(cur);
+  }
+  flush();
+}
+
+// ---------- water ----------
+export function waterMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { time: { value: 0 }, dim: { value: 1 }, deep: { value: new THREE.Color(0x1d5f6e) }, shallow: { value: new THREE.Color(0x63a7a0) }, sky: { value: new THREE.Color(0xd8ecf6) }, mirrorMap: { value: null }, mirrorMatrix: { value: new THREE.Matrix4() }, mirrorOn: { value: 0 }, boats: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) } },
+    vertexShader: `uniform float time; varying vec2 vUv; varying vec3 vW;
+      void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0);
+        w.y += sin(w.x*1.7 + time*1.9)*0.018 + sin(w.z*2.3 - time*2.6)*0.022;
+        vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform float time, dim; uniform vec3 deep, shallow, sky; uniform vec4 boats[4]; uniform sampler2D mirrorMap; uniform mat4 mirrorMatrix; uniform float mirrorOn; varying vec2 vUv; varying vec3 vW;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+      float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
+      float waves(vec2 p){ return n(p*0.9 + vec2(0.0, -time*1.1))*0.6 + n(p*2.3 + vec2(time*0.4, -time*1.9))*0.3 + n(p*5.1 - vec2(time*0.9, time*2.2))*0.1; }
+      void main(){
+        vec2 p = vW.xz; float e = 0.12;
+        float a = waves(p), dx = waves(p+vec2(e,0.0)) - a, dz = waves(p+vec2(0.0,e)) - a;
+        vec3 nr = normalize(vec3(-dx*1.6, 1.0*e*4.0, -dz*1.6));
+        vec3 view = normalize(cameraPosition - vW);
+        float fres = pow(1.0 - clamp(dot(nr, view), 0.0, 1.0), 3.0);
+        float edge = vUv.y;                                  // 0 middle, 1 bank
+        vec3 col = mix(deep, shallow, smoothstep(0.2, 1.0, edge));
+        col = mix(col, sky, clamp(fres*0.75, 0.0, 0.8));
+        if (mirrorOn > 0.5) {                                // the car, the banks and the sky, upside down and rippled
+          vec4 mp = mirrorMatrix * vec4(vW, 1.0); vec2 muv = mp.xy / mp.w + nr.xz * 0.055;
+          col = mix(col, texture2D(mirrorMap, muv).rgb, clamp(0.38 + fres*0.6, 0.0, 0.85));
+        }
+        vec3 sun = normalize(vec3(-0.5, 0.75, 0.35));
+        col += vec3(1.0, 0.96, 0.85) * pow(max(dot(reflect(-sun, nr), view), 0.0), 140.0) * 0.8;
+        float foam = smoothstep(0.68, 0.84, waves(p*2.0)) * smoothstep(0.75, 0.98, edge) * 0.7;
+        foam += smoothstep(0.74, 0.82, n(vec2(p.x*2.2, p.y*0.55 - time*1.4))) * 0.14;
+        for (int i = 0; i < 4; i++) {                        // foam round and behind whatever is in the water
+          vec4 b = boats[i]; if (b.w <= 0.0) continue;
+          vec2 q = p - b.xy, f = vec2(sin(b.z), cos(b.z)); float along = dot(q, f), side = dot(q, vec2(-f.y, f.x));
+          float ring = length(vec2(side/1.15, along/2.45));
+          foam += b.w * 0.7 * smoothstep(0.24, 0.0, abs(ring - 1.05 - 0.07*sin(time*6.0 + along*4.0))) * (0.5 + 0.8*n(p*5.0 - time*3.0));
+          float back = -along - 1.6;
+          if (back > 0.0 && back < 7.0) foam += b.w * (1.0 - back/7.0) * (smoothstep(0.34, 0.0, abs(abs(side) - 0.8 - back*0.42)) + 0.45*smoothstep(1.0, 0.0, abs(side))) * (0.4 + n(p*4.0 + time*2.0));
+        }
+        col = mix(col, vec3(0.94, 0.98, 0.97), clamp(foam, 0.0, 0.92));
+        gl_FragColor = vec4(col * dim, clamp(0.7 + fres*0.25 + foam, 0.0, 0.96) * (1.0 - smoothstep(0.96, 1.0, edge)));
+      }`
+  });
+}
+// a strip of water down the river, uv.y = 0 in the middle and 1 at the banks
+export function riverMesh(riverX, z0, z1, half, y, mat) {
+  const nz = 320, nx = 12, pos = [], uv = [], idx = [];
+  for (let j = 0; j <= nz; j++) { const z = z0 + (z1 - z0) * j / nz; for (let i = 0; i <= nx; i++) { const a = i / nx * 2 - 1; pos.push(riverX(z) + a * half, y, z); uv.push(j / nz, Math.abs(a)); } }
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; idx.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  return new THREE.Mesh(g, mat);
+}
+export function lakeMesh(mat) {
+  const g = new THREE.RingGeometry(.01, 12, 72, 10).rotateX(-Math.PI / 2), p = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, 0, Math.hypot(p.getX(i), p.getZ(i)) / 12);
+  return new THREE.Mesh(g, mat);
+}

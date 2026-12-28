@@ -1,6 +1,6 @@
 // Draws each car card's picture from its own 3D model, only when the card is on screen.
 // Until then (or if 3D is unavailable) the simple picture from car-art.js stays in place.
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as THREE from '/vendor/three.module.js';
 import { makeCar, disposeCar } from './cars3d.js';
 
 const W = 480, H = 240;
