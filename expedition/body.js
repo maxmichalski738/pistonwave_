@@ -283,7 +283,7 @@ export function buildBody(s, mats, root, chassis, wheels, addWheel) {
   const frame = { half, len: L, low: ground, noseTop: Math.max(at(.07), ground + .3), tailTop: Math.max(at(.985), ground + .4), height: H };
   const atlas = new THREE.CanvasTexture(drawDecals(s, frame, { F, axF, axR, arch, r, rs, re, cowlF, bPillar, cRear, fender, bonnet, open }));
   atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 8;
-  mats.atlas = atlas;
+  mats.atlas = atlas; chassis.userData.frame = frame;
   const brake = { value: .5 };
   paintDecals(mats.paint, atlas, frame, brake);
 

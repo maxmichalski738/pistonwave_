@@ -7,6 +7,8 @@ import { buildBody } from './body.js';
 import { buildEstate, estateRow } from './estate.js';
 import { bake } from './toys.js';
 import { dress, match } from './signature.js';
+import { cheapFace } from './cheapfaces.js';
+import { drawFace, faceMaterial } from './photofaces.js';
 
 export const NATION = { IT: 0xc4101f, GB: 0x0f6b3c, DE: 0xc3c9d3, FR: 0x1556d6, JP: 0xeef0f4, US: 0x1d2c86, SE: 0xe0a800, XX: 0x0c97a8 };
 export const nationColour = c => NATION[c.country === 'UK' ? 'GB' : c.country] ?? NATION.XX;
@@ -241,6 +243,29 @@ function skeletonCar(s, mats, root, chassis, wheels) {
   }
 }
 
+// wrap a drawn front or back onto the end of the body by feeling for its surface
+function paintFace(model, face, end) {
+  const { chassis, mats, spec } = model, dir = end === 'front' ? 1 : -1, half = spec.wid / 2;
+  chassis.updateMatrixWorld(true);
+  const solid = []; chassis.traverse(o => { if (o.isMesh && !o.userData.face) solid.push(o); });
+  const bb = new THREE.Box3(); solid.forEach(o => bb.expandByObject(o));
+  const zEnd = dir > 0 ? bb.max.z : bb.min.z, base = dir > 0 ? chassis.userData.frame.noseTop : chassis.userData.frame.tailTop;
+  const art = drawFace(end, face[end], half, base, base + .07), nu = 56, nv = 36, pos = [], uv = [], ok = [], idx = [];
+  const ray = new THREE.Raycaster(), from = new THREE.Vector3(), to = new THREE.Vector3(0, 0, -dir);
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+    const u = i / nu, v = j / nv, x = (-half + .004 + u * (half * 2 - .008)) * dir, y = art.yBot + v * (art.yTop - art.yBot);
+    ray.set(from.set(x, y, zEnd + dir * 2), to);
+    const h = ray.intersectObjects(solid, false)[0], good = !!h && Math.abs(h.point.z - zEnd) < .6;
+    ok.push(good); pos.push(x, y, good ? h.point.z + dir * .012 : zEnd); uv.push(u, v);
+  }
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+    const a = j * (nu + 1) + i, q = [a, a + 1, a + nu + 2, a + nu + 1];
+    if (q.every(k => ok[k]) && Math.max(...q.map(k => pos[k * 3 + 2])) - Math.min(...q.map(k => pos[k * 3 + 2])) < .2) idx.push(q[0], q[1], q[2], q[0], q[2], q[3]);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, faceMaterial(art.canvas)); m.userData.face = true; chassis.add(m);
+}
+
 export function makeCar(car, colour = nationColour(car)) {
   if (estateRow(car)) {                                     // the expedition estates have their own castings
     const m = buildEstate(car, colour);
@@ -250,6 +275,7 @@ export function makeCar(car, colour = nationColour(car)) {
   }
   const s = specFor(car);
   const root = new THREE.Group(), chassis = new THREE.Group(), wheels = [], mats = materials(colour);
+  const face = s.type === 'closed' || s.type === 'robin' ? cheapFace(car, s.wid / 2) : null; s.photoFace = !!face;
   const own = match(car) || [], has = (...n) => n.some(x => own.includes(x));   // our parts replace the generic ones
   if (has('bigwing', 'hoopwing', 'whaletail', 'ducktail', 'lip')) { s.wing = undefined; s.fin = false; }
   if (has('sparedoor')) s.spare = false;
@@ -259,6 +285,7 @@ export function makeCar(car, colour = nationColour(car)) {
   root.add(chassis);
   root.traverse(o => { o.castShadow = true; });
   const model = { root, chassis, wheels, mats, spec: s };
+  if (face) { paintFace(model, face, 'front'); paintFace(model, face, 'rear'); }
   if (s.type === 'closed' || s.type === 'robin') model.features = dress(model, car);
   return model;
 }

@@ -254,7 +254,10 @@ function calipers(k, colour) {
 }
 
 export function dress(model, car) {
-  const list = match(car); if (!list) return [];
+  // a car with its own drawn face keeps only the add-ons that don't repeat its lamps or grille
+  const painted = /^(kidney|kidneytall|kidneywide|scudetto|singleframe|shield|horseshoe|pantheon|oval|ovalbig|star|uprightbars|eggcrate|threebar|crosshair|splitnose|spindle|tiger|hexmouth|widemouth|slimbar|noGrille|trident|round2|round4|round4big|square4|squarebig|slimeyes|hammer|claws|halo|eyebrow|quadpods|matrixlow|fogpair|bugeye|ringtail|round2tail|tailbar|towers|ltail|ctail|ytail|slats3|blocktail|\w*tail\w*)$/;
+  let list = match(car); if (!list) return [];
+  if (model.spec.photoFace) list = list.filter(c => !painted.test(c) || /^(whaletail|ducktail)$/.test(c) || (c === 'bugeye' && /2CV|Midget/.test(car.model)));
   const k = kit(model); k.model = model;
   for (const code of list) PARTS[code][1](k);
   model.chassis.traverse(o => { o.castShadow = true; });

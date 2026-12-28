@@ -240,7 +240,9 @@ function path(g, pts, X, Y, rad = 0) {
 const chrome = (g, y0, y1) => { const q = g.createLinearGradient(0, y0, 0, y1); ['#ffffff', '#c6ccd3', '#5d646d', '#e9edf1', '#8d949c'].forEach((c, i) => q.addColorStop([0, .3, .52, .72, 1][i], c)); return q; };
 const full = half => half.concat(half.slice().reverse().filter(p => p[0] > 0).map(([x, y]) => [-x, y]));
 
+const KNOWN = /^(volvo|vw|bmw|merc|audi|ford|subaru|toyota|mazda|skoda|saab|peugeot|citroen|vauxhall|renault|honda|rover|jag)$/;
 function badge(g, type, x, y, r) {
+  if (!KNOWN.test(type)) { const R = r * S, w = R * Math.max(1, type.length * .42); g.save(); g.translate(x, y); g.beginPath(); g.ellipse(0, 0, w, R * .78, 0, 0, 7); g.fillStyle = '#1a1d22'; g.fill(); g.lineWidth = R * .14; g.strokeStyle = '#e3e7ec'; g.stroke(); g.fillStyle = '#f4f6f8'; g.font = `700 ${Math.round(R * (type.length > 4 ? .7 : .9))}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(type, 0, 1, w * 1.7); g.restore(); return; }
   g.save(); g.translate(x, y); const R = r * S, ring = (rr, w, c = '#e8ecf0') => { g.beginPath(); g.arc(0, 0, rr, 0, 7); g.lineWidth = w; g.strokeStyle = c; g.stroke(); }, disc = (rr, c) => { g.beginPath(); g.arc(0, 0, rr, 0, 7); g.fillStyle = c; g.fill(); };
   const ln = (p, w = R * .16, c = '#eef1f4') => { g.beginPath(); p.forEach(([a, b], i) => i ? g.lineTo(a * R, b * R) : g.moveTo(a * R, b * R)); g.lineWidth = w; g.strokeStyle = c; g.lineJoin = 'round'; g.stroke(); };
   const txt = (t, size, c = '#fff') => { g.fillStyle = c; g.font = `700 ${size}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 0, 1); };

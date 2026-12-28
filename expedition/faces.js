@@ -9,8 +9,10 @@ export function drawDecals(s, frame, info) {
   g.lineJoin = 'round'; g.lineCap = 'round';
   const panel = (x0, y0, draw) => { g.save(); g.translate(x0, y0); g.beginPath(); g.rect(0, 0, 512, 512); g.clip(); draw(); g.restore(); };
   const low = info.fender(.03) < s.h * .47;
-  panel(0, 0, () => front(g, s, frame, low));
-  panel(512, 0, () => rear(g, s, frame));
+  if (!s.photoFace) {                                  // cars with their own drawn face don't get the generic one
+    panel(0, 0, () => front(g, s, frame, low));
+    panel(512, 0, () => rear(g, s, frame));
+  }
   panel(0, 512, () => top(g, s, frame, info, low));
   panel(512, 512, () => side(g, s, frame, info));
   return cv;
