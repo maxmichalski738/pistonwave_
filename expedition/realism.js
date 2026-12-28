@@ -41,7 +41,7 @@ export function makeSky(renderer, theme) {
   // the same sky, plus a little warm ground, is what every shiny surface reflects
   const env = new THREE.Scene(); env.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), mat));
   const floor = new THREE.Mesh(new THREE.CircleGeometry(49, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(theme.land[1]).multiplyScalar(.6) })); floor.position.y = -3; env.add(floor);
-  for (const [x, y, z, k] of [[-30, 36, 22, 3.2], [35, 12, -20, 1.2]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(20, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(sunC).multiplyScalar(k) })); p.position.set(x, y, z); p.lookAt(0, 0, 0); env.add(p); }
+  for (const [x, y, z, k] of [[-30, 36, 22, 3.2], [35, 12, -20, 1.2]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(9, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(sunC).multiplyScalar(k) })); p.position.set(x, y, z); p.lookAt(0, 0, 0); env.add(p); }
   const pm = new THREE.PMREMGenerator(renderer), texture = pm.fromScene(env, .02).texture; pm.dispose();
   return { dome, uniforms, env: texture, horizon: new THREE.Color(low) };
 }
@@ -90,10 +90,10 @@ export function roadMaps(canvas, kind, wet, rnd) {
   nx.putImageData(img, 0, 0);
   const base = kind === 'tarmac' ? (wet ? 120 : 215) : kind === 'clay' ? (wet ? 110 : 225) : 235;
   rx.fillStyle = `rgb(${base},${base},${base})`; rx.fillRect(0, 0, W, H);
-  const g = canvas.getContext('2d');
+  const g = canvas.getContext('2d'); g.globalCompositeOperation = 'source-over';
   if (wet) for (let i = 0; i < (kind === 'tarmac' ? 9 : 13); i++) {
     const x = (rnd() < .5 ? 76 : 180) + rnd() * 36 - 18, y = rnd() * H, a = 8 + rnd() * 18, b = 18 + rnd() * 44;
-    for (const [ctx, style] of [[rx, '#050505'], [g, 'rgba(22,30,36,.62)'], [nx, 'rgb(128,128,255)']]) { ctx.fillStyle = style; ctx.beginPath(); ctx.ellipse(x, y, a, b, 0, 0, 7); ctx.fill(); }
+    for (const [ctx, style] of [[rx, '#050505'], [g, 'rgba(20,34,48,.8)'], [nx, 'rgb(128,128,255)']]) { ctx.fillStyle = style; ctx.beginPath(); ctx.ellipse(x, y, a, b, 0, 0, 7); ctx.fill(); }
   }
   const tex = c => { const t = new THREE.CanvasTexture(c); t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
   return { normalMap: tex(nc), roughnessMap: tex(rc) };
