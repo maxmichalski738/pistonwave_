@@ -98,12 +98,20 @@ function caption(text) { $('#caption').hidden = !text; $('#caption').textContent
 function meter(v) { $('#pct').textContent = v + '%'; const i = $('#gauge i'); i.style.width = v + '%'; i.style.background = v >= 70 ? '#007a70' : v >= 35 ? '#f08a12' : '#d8262c'; }
 const storyNow = () => simulate(run.car, run.route, run.kit, run.calls);
 
+let leaving = false;
 $('#go').onclick = async () => {
-  const had = await store?.today(EXP);
-  if (had) { $('#go').textContent = had.rescuedBy ? `Done today: ${had.rescuedBy} got you out` : had.stranded_at ? 'Done today: still stranded' : `Done today: ${clock(+had.hours)}`; return; }
+  if (leaving) return;                          // a second tap while we're still fetching your mates
+  leaving = true; const go = $('#go'); go.disabled = true; go.textContent = 'Setting off…';
+  try {
+    const had = await store?.today(EXP);
+    if (had) { go.textContent = had.rescuedBy ? `Done today: ${had.rescuedBy} got you out` : had.stranded_at ? 'Done today: still stranded' : `Done today: ${clock(+had.hours)}`; return; }
+    // fetch first: the drive must not exist until there is a car on the table to move
+    others = await company().catch(e => { console.warn(e); return []; });
+  } catch (e) { console.warn(e); go.disabled = false; go.textContent = 'No connection. Try again'; return; }
+  finally { leaving = false; }
+  go.disabled = false; go.textContent = 'Set off';
   run = { car: pick.car, route: pick.route, kit: pick.kit, calls: {}, i: 0, hold: 2, ev: null, done: false, rescued: [] };
   run.story = storyNow();
-  others = await company();
   model.clear(); mates = []; for (const m of others) addMate(m, spot(m));
   me = model.spawn(run.car, nationColour(run.car), 'YOU', DAY.cargo); Object.assign(me, { curve: model.curves[run.route], route: run.route }); model.place(me);
   show('drive'); meter(100);
@@ -157,7 +165,7 @@ function slide(dt, r) {
   if (r.hold > 1.2 && r.ev && (r.ev.fx === 'stuck' || r.ev.fx === 'slide')) for (const w of me.model.wheels) if (!w.front) w.spin.rotation.x += dt * 16;
 }
 function step(dt) {
-  const r = run; if (!r || r.done || r.asking) return;
+  const r = run; if (!r || !me || r.done || r.asking) return;
   slide(dt, r);
   if (r.hold > 0) {
     r.v = 0;
@@ -351,7 +359,13 @@ $('#result .head small').textContent = `NO. ${DAY.number} · ${SET.name.toUpperC
 $('#place').textContent = SET.places.town; $('#view').setAttribute('aria-label', `Miniature model of the route: ${DAY.title}`);
 if (window.__manual) window.__mock = { frame, pick, CARS, fits, sim: (id, route, kit, calls) => simulate(byId(id), route, kit, calls), state: () => run && { u: me.u, done: run.done, v: run.story.verdict, asking: run.asking, screen, calls: run.calls } , screen: () => screen };
 let last = performance.now();
-if (!window.__manual) (function loop(now) { const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; frame(dt); requestAnimationFrame(loop); })(last);
+// the next frame is booked before this one runs, so a single bad frame can never freeze the game
+let complained = false;
+if (!window.__manual) (function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.max(0, Math.min(.05, (now - last) / 1000 || 0)); last = now;
+  try { frame(dt); } catch (e) { if (!complained) { complained = true; console.error(e); } }
+})(last);
 
 hydrate(byId);
 openStore().then(async s => { store = s; await renderCollection(); await renderAccount(); await layout(); });
