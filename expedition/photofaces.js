@@ -332,8 +332,7 @@ export function drawFace(end, spec, half, base, yTop) {
       rim(p, l.rim === 'chrome' ? 'chrome' : 'trim', rad, l.rim === 'chrome' ? .006 : .0032);
     });
   }
-  if (spec.txt) { const [t, x, y, col] = spec.txt; g.font = `700 ${Math.round(.038 * S)}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(0,0,0,.55)'; const tx = end === 'rear' ? -x : x; g.fillText(t, X(tx) + 1, Y(y) + 2); g.fillStyle = col || '#eef1f4'; g.fillText(t, X(tx), Y(y)); }
-  if (spec.b) { const [type, y, r] = spec.b; if (type === 'saab' && end === 'rear') { } else badge(g, type, X(0), Y(y), r); }
+  // no maker's badges or model lettering: they are other people's trade marks
   // the back is seen from behind, so it is painted mirrored in x
   if (end === 'rear') { const d = document.createElement('canvas'); d.width = c.width; d.height = c.height; const h = d.getContext('2d'); h.translate(c.width, 0); h.scale(-1, 1); h.drawImage(c, 0, 0); return { canvas: d, rims, yBot, yTop }; }
   return { canvas: c, rims, yBot, yTop };
