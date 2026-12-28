@@ -385,6 +385,8 @@ export function createDiorama(canvas, theme) {
   camera.position.set(0, 100, 118);
   const size = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setPixelRatio(ratio()); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   new ResizeObserver(size).observe(canvas);
+  // get the drive's shaders ready while the brief is being read, so setting off doesn't stall
+  setTimeout(() => { if (!renderer.compileAsync) return; const spare = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); renderer.setRenderTarget(spare); renderer.compileAsync(scene, camera).catch(() => {}); renderer.setRenderTarget(null); }, 300);
 
   const shift = { x: 0, y: 0, tx: 0, ty: 0 };
   return {

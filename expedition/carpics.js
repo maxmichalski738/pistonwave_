@@ -48,31 +48,24 @@ export function createPainter(turn = .74, lift = .27) {
   };
 }
 
+// Every car on the shelf has a picture drawn in advance (thumbs/<id>.webp), so the list appears at once.
+// Only a car without one is drawn here from its model.
 export function hydrate(findCar) {
   let paint = null, failed = false, busy = false;
-  const cache = new Map(), queue = [];
+  const queue = [];
   function work() {
-    const end = performance.now() + 24;
-    while (queue.length && performance.now() < end) {
-      const img = queue.shift();
-      if (!img.isConnected) continue;
-      const id = +img.dataset.car;
-      try {
-        if (!cache.has(id)) { paint = paint || createPainter(); cache.set(id, paint(findCar(id))); }
-        img.src = cache.get(id); img.dataset.done = '1';
-      } catch (e) { console.warn('car picture', e); failed = true; queue.length = 0; }
+    const img = queue.shift();
+    if (img?.isConnected && !failed) {
+      try { paint = paint || createPainter(); img.src = paint(findCar(+img.dataset.car)); }
+      catch (e) { console.warn('car picture', e); failed = true; }
     }
     busy = queue.length > 0;
-    if (busy) setTimeout(work, 16);
+    if (busy) setTimeout(work, 50);
   }
-  const seen = new IntersectionObserver(list => {
-    for (const e of list) if (e.isIntersecting && !failed) { seen.unobserve(e.target); queue.push(e.target); }
-    if (queue.length && !busy) { busy = true; setTimeout(work, 0); }
-  }, { rootMargin: '300px' });
   const watch = () => document.querySelectorAll('img[data-car]:not([data-watched])').forEach(img => {
-    img.dataset.watched = '1';
-    const id = +img.dataset.car;
-    if (cache.has(id)) { img.src = cache.get(id); img.dataset.done = '1'; } else seen.observe(img);
+    img.dataset.watched = '1'; img.loading = 'lazy'; img.decoding = 'async';
+    img.addEventListener('error', () => { queue.push(img); if (!busy) { busy = true; setTimeout(work, 0); } }, { once: true });
+    img.src = `thumbs/${+img.dataset.car}.webp`;
   });
   new MutationObserver(watch).observe(document.body, { childList: true, subtree: true });
   watch();
