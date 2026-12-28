@@ -19,7 +19,7 @@ const P = {
   sedM:  [[0, .44], [.05, .57],  [.30, .68],  [.86, .735], [1, .68],  [.30, .46, .65, .86], .45, .28, 0],
   sedF:  [[0, .38], [.07, .53],  [.29, .66],  [.93, .70],  [1, .66],  [.29, .45, .59, .92], .47, .30, 0],
   sedL:  [[0, .56], [.03, .625], [.33, .67],  [.84, .68],  [1, .60],  [.33, .45, .70, .84], .38, .25, 0],
-  hatA:  [[0, .47], [.03, .55],  [.25, .63],  [.975, .62], [1, .56],  [.25, .39, .87, .975], .55, .2, 1],
+  hatA:  [[0, .50], [.02, .58],  [.265, .63], [.99, .625], [1, .57],  [.265, .36, .935, .992], .52, .06, 1],
   hatS:  [[0, .40], [.07, .56],  [.25, .66],  [.965, .66], [1, .56],  [.24, .42, .82, .965], .56, .28, 0],
   hatM:  [[0, .42], [.06, .57],  [.27, .69],  [.955, .70], [1, .60],  [.27, .45, .80, .955], .56, .34, 0],
   hatT:  [[0, .40], [.07, .53],  [.21, .64],  [.985, .60], [1, .52],  [.20, .37, .87, .985], .58, .2, 0],
@@ -259,9 +259,11 @@ export function buildBody(s, mats, root, chassis, wheels, addWheel) {
   for (let i = 0; i <= 120; i++) cabFs.add(cowlF + span * i / 120);
   const CF = [...cabFs].sort((a, b) => a - b);
   const hasB = !open && (re - rs > .1);
-  const bPillar = s.bp ?? (s.doors2 ? mix(rs, re, .82) : mix(rs, re, re - rs > .3 ? .38 : .5));
+  const threeDoor = s.doors === 2 && s.p.startsWith('hat');          // one long door, then a short rear window
+  const bPillar = s.bp ?? (s.doors2 ? mix(rs, re, .82) : mix(rs, re, threeDoor ? .64 : re - rs > .3 ? .38 : .5));
   const longCabin = re - rs > .33;
   const cEnd = mix(cRear, re, s.p.startsWith('hat') ? Math.min(.75, cReach + .2) : cReach);              // where the side windows stop
+  const sideEnd = s.p === 'hatA' ? re - .035 : cEnd;                 // those old hatches had a fat rear pillar
   const cabin = { side: [[], []], roof: [] };
   for (const f of CF) {
     const z = Z(f), w = widthAt(f), belt = beltAt(f) - .012, roof = Math.max(roofLine(f), belt + .014);
@@ -321,7 +323,7 @@ export function buildBody(s, mats, root, chassis, wheels, addWheel) {
   }
 
   if (!open) {
-    const inSide = f => f > cowlF + .025 && f < cEnd;
+    const inSide = f => f > cowlF + .025 && f < sideEnd;
     const sideGroup = (i, j) => {
       const f = (CF[i] + CF[i + 1]) / 2;
       if (j === 0 || j === 3) return 0;

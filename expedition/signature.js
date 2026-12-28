@@ -199,7 +199,7 @@ export const PARTS = {
   pipesovals: ['big oval tailpipes', k => { for (const s of [-1, 1]) pipe(k, s * .62 * k.half, k.ground + .2, .09, 1.6); }],
   pipeshigh: ['exhausts high in the tail', k => { for (const x of [-.14, .14]) pipe(k, x, ty(k) * k.H - .02, .09); }],
   chromebumpers: ['chrome bumpers', k => { for (const end of [1, -1]) { const y = k.g + .14; k.line([-.94, -.6, -.2, .2, .6, .94].map(a => k.onEnd(end, a, y, .05)), .05, 'chrome'); } }],
-  fatbumpers: ['fat black bumpers', k => { for (const end of [1, -1]) { const y = k.g + .14; k.line([-.94, -.6, -.2, .2, .6, .94].map(a => k.onEnd(end, a, y, .045)), .085, 'black'); } }],
+  fatbumpers: ['fat black bumpers', k => { for (const end of [1, -1]) { const y = k.g + .14; k.line([-.94, -.6, -.2, .2, .6, .94].map(a => k.onEnd(end, a, y, .02)), .055, 'black'); } }],
   bullbar: ['tubular bull bar', k => { const z = k.front + .12, y = k.g * k.H + .1; for (const x of [-.45, .45]) k.rod(k.v(x, y, z), k.v(x, y + .55, z), .038, 'silver'); for (const d of [.08, .4]) k.rod(k.v(-.7, y + d, z), k.v(.7, y + d, z), .038, 'silver'); }],
   snorkel: ['raised snorkel intake', k => { const s = 1, a = k.onSide(s, .26, .62, .06), b = k.onSide(s, .4, .68, .06); const top = b.clone().setY((k.topY(0, k.Z(.5)) ?? k.H) + .04); k.line([a, b, top], .055, 'black'); k.box(.13, .12, .16, 'black', top); }],
   sparedoor: ['spare wheel on the back door', k => { const y = ty(k) * k.H - .12, z = (k.faceZ(-1, 0, y) ?? k.rear) - .13; for (const [r, d, m] of [[.34, .2, 'black'], [.18, .23, 'silver']]) { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d, 26).rotateX(Math.PI / 2), k.mat(m)); o.position.set(.05, y, z); k.add(o); } }],

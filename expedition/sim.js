@@ -100,4 +100,4 @@ export function simulate(car, route, kit, calls = {}) {
   return out();
 }
 // three stamps to chase, so there is something to beat with or without friends
-export const STAMPS = [['arrive', 'Reached the source', s => !s.stranded], ['quick', 'Under 20 hours', s => !s.stranded && s.hours < 20], ['tidy', '70% condition or better', s => !s.stranded && s.cond >= 70]];
+export const STAMPS = [['arrive', 'Got there', s => !s.stranded], ['quick', 'Under 20 hours', s => !s.stranded && s.hours < 20], ['tidy', '70% condition or better', s => !s.stranded && s.cond >= 70]];

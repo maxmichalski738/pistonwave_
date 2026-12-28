@@ -255,6 +255,13 @@ async function drawCard(shot) {
   g.save(); g.translate(W - 122, 716); g.rotate(.18); g.scale(.82, .82); g.beginPath(); for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2, r = i % 2 ? 108 : 92; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fillStyle = run.story.stranded && !run.helped ? '#d8262c' : '#ff4d1c'; g.fill(); g.lineWidth = 6; g.strokeStyle = '#141414'; g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = F(900, 38); const words = headline().replace(',', '').split(' '), half = Math.ceil(words.length / 2); g.fillText(words.slice(0, half).join(' ').toUpperCase(), 0, -4, 170); g.fillText(words.slice(half).join(' ').toUpperCase(), 0, 34, 170); g.restore();
 }
 
+// four legs, four squares: enough to brag or wince without giving the car's secrets away
+function shareText() {
+  const at = AT[run.route], cuts = [0, at.ford - .06, at.climb, at.forest, 1.01], s = run.story;
+  const legs = [0, 1, 2, 3].map(i => s.stranded && s.reached < cuts[i] ? '⬛' : s.stranded && s.reached < cuts[i + 1] ? (run.helped ? '🟨' : '🟥') : s.events.some(e => e.bad && e.at >= cuts[i] && e.at < cuts[i + 1]) ? '🟨' : '🟩').join('');
+  return `Pistonwave Expedition #${DAY.number}: ${DAY.title}\n${full(run.car)}\n${legs} ${headline()}, condition ${s.cond}%\npistonwave.com/expedition`;
+}
+
 async function seal() {
   const shot = model.portrait(me);
   show('result');
@@ -264,11 +271,15 @@ async function seal() {
   $('#summary').innerHTML = `<h3 style="margin-top:14px">What happened</h3><ul class="log">${run.story.events.map(e => `<li>${e.text}</li>`).join('')}</ul>
     <h3>Convoy</h3><ul class="convoy">${rows.join('')}</ul>${others.length ? '' : '<p class="note">On your own today. Beat your shelf, or chase the stamps you missed.</p>'}`;
   const stuck = run.story.stranded && !run.helped;
-  $('#actions').innerHTML = `${stuck ? '<button class="go" id="mech">Flag down a mechanic (+6 hours)</button>' : ''}${stuck && pick.mates === 'demo' ? '<button class="blue grow" id="matetow">Get Priya to tow you</button>' : ''}<button class="grow" id="save">Save card</button><button class="grow" id="copy">Copy result</button><button class="grow" id="again">${store?.online && await store.user() ? 'Back to the table' : 'Try again'}</button>`;
+  $('#actions').innerHTML = `${stuck ? '<button class="go" id="mech">Flag down a mechanic (+6 hours)</button>' : ''}${stuck && pick.mates === 'demo' ? '<button class="blue grow" id="matetow">Get Priya to tow you</button>' : ''}<button class="grow" id="save">Save card</button><button class="grow" id="copy">Share result</button><button class="grow" id="again">${store?.online && await store.user() ? 'Back to the table' : 'Try again'}</button>`;
   $('#mech')?.addEventListener('click', () => rescue(SET.helper[0], find('Toyota', 'Hilux N50 Diesel Pickup'), SET.helper[1], 6));
   $('#matetow')?.addEventListener('click', () => rescue('Priya', PRETEND[1].car, 'PRIYA', 3));
   $('#save').onclick = e => $('#card').toBlob(b => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `pistonwave-${EXP}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); e.target.textContent = 'Saved'; } catch { e.target.textContent = 'Press and hold the card'; } });
-  $('#copy').onclick = e => navigator.clipboard?.writeText(`PISTONWAVE ${DAY.number}: ${DAY.title}\n${full(run.car)}\n${headline()}. ${resultLine()} Condition ${run.story.cond}%.${run.rescued.length ? ' Rescued ' + run.rescued.join(', ') + '.' : ''}`).then(() => e.target.textContent = 'Copied', () => e.target.textContent = 'Could not copy');
+  $('#copy').onclick = e => {
+    const text = shareText(), done = w => e.target.textContent = w;
+    const copy = () => navigator.clipboard ? navigator.clipboard.writeText(text).then(() => done('Copied'), () => done('Could not copy')) : done('Could not copy');
+    if (navigator.share) navigator.share({ text }).catch(x => { if (x.name !== 'AbortError') copy(); }); else copy();
+  };
   $('#again').onclick = () => { run = null; layout(); renderCollection(); show('brief'); };
   await store?.saveRun({ key: store.online ? EXP : `${EXP}|${run.car.id}|${run.route}|${run.kit}`, expedition: EXP, car_id: run.car.id, route: run.route, kit: run.kit, calls: run.calls, hours: +run.hours.toFixed(2), cond: run.story.cond, stranded: run.story.stranded, helped: run.helped || null, verdict: headline(), stamps: earned() });
   renderCollection();

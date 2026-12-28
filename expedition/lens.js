@@ -4,7 +4,7 @@ import * as THREE from '/vendor/three.module.js';
 export function tiltShift(renderer) {
   const small = Math.min(window.innerWidth, window.innerHeight) < 620;
   const make = samples => new THREE.WebGLRenderTarget(4, 4, { samples, type: THREE.HalfFloatType });
-  const a = make(small ? 2 : 4), b = make(0), size = new THREE.Vector2();
+  const a = make(small || (window.devicePixelRatio || 1) > 1 ? 2 : 4), b = make(0), size = new THREE.Vector2();
   const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), stage = new THREE.Scene(); stage.add(quad);
   const uniforms = { map: { value: null }, step: { value: new THREE.Vector2() }, focus: { value: .5 }, band: { value: .14 }, strength: { value: 1 }, grade: { value: 0 }, exposure: { value: 1 }, night: { value: 0 }, speed: { value: 0 }, centre: { value: new THREE.Vector2(.5, .5) }, tint: { value: new THREE.Vector3(1, 1, 1) }, lift: { value: new THREE.Vector3() }, sat: { value: 1.1 } };
   quad.material = new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false,

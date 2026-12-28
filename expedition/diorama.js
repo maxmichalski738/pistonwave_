@@ -37,7 +37,10 @@ export function createDiorama(canvas, theme) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  // Sharpness is the dial: start crisp, never draw more than the screen needs, and turn it down if frames come slowly
+  const STEPS = [1.5, 1.25, 1, .8]; let step = 0, tick = 0, slow = 16, settled = 0, stamp = 0;
+  const ratio = () => Math.min(window.devicePixelRatio || 1, STEPS[step], Math.sqrt(2.4e6 / Math.max(1, canvas.clientWidth * canvas.clientHeight)));
+  renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
   const lens = tiltShift(renderer); let exposure = 1, moon = 0;
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x2a1f17); scene.fog = new THREE.Fog(0x2a1f17, 300, 620);
   const camera = new THREE.PerspectiveCamera(32, 16 / 9, .5, 900);
@@ -380,7 +383,7 @@ export function createDiorama(canvas, theme) {
   }
   const look = new THREE.Vector3(0, 0, 0), want = new THREE.Vector3();
   camera.position.set(0, 100, 118);
-  const size = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+  const size = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setPixelRatio(ratio()); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   new ResizeObserver(size).observe(canvas);
 
   const shift = { x: 0, y: 0, tx: 0, ty: 0 };
@@ -404,6 +407,7 @@ export function createDiorama(canvas, theme) {
       camera.position.set(p.x + Math.sin(a) * 9.5, p.y + 4.2, p.z + Math.cos(a) * 9.5);
       camera.position.y = Math.max(camera.position.y, height(camera.position.x, camera.position.z) + 2.5);
       camera.lookAt(p.x, p.y + .8, p.z);
+      renderer.shadowMap.needsUpdate = true;
       lens(scene, camera, { focus: .5, band: .22, exposure: Math.max(exposure, .95) });
       const out = document.createElement('canvas'); out.width = W; out.height = H;
       const cw = Math.min(w, hh * W / H), ch = cw * H / W;
@@ -489,7 +493,15 @@ export function createDiorama(canvas, theme) {
       lamp.intensity += ((night > .5 && focus ? 150 : 0) - lamp.intensity) * k;
       fill.intensity += ((night > .5 && focus ? 60 : 0) - fill.intensity) * k;
       if (focus) { const p = focus.holder.position, ang = focus.holder.rotation.y; lamp.position.set(p.x + Math.sin(ang) * 2, p.y + 1.6, p.z + Math.cos(ang) * 2); lamp.target.position.set(p.x + Math.sin(ang) * 11, p.y - .5, p.z + Math.cos(ang) * 11); fill.position.set(p.x + 3, p.y + 6, p.z + 3); }
-      if (!window.__noRender) {
+      tick++;
+      const draw = !window.__noRender && (!!focus || tick % 2 === 0 || tick < 4);
+      if (draw) {
+        const now = performance.now(), gap = now - stamp; stamp = now;
+        if (focus && gap < 250) {                       // only judge speed while driving
+          slow += (gap - slow) * .04;
+          if (++settled > 90 && slow > 24 && step < STEPS.length - 1) { step++; settled = 0; slow = 16; size(); }
+        }
+        if (focus || tick % 8 === 0 || tick < 8) renderer.shadowMap.needsUpdate = tick % 2 === 0 || !focus;
         let cx = .5, cy = .5;
         if (focus) { proj.copy(focus.holder.position).project(camera); cx = proj.x * .5 + .5; cy = proj.y * .5 + .5; }
         const near = !!focus && !noRiver && Math.abs(focus.holder.position.x - riverX(focus.holder.position.z)) < 26;
