@@ -607,3 +607,252 @@ car('BMW|Isetta 300', row('round', [2.29, 1.38, 1.34, 1.50, .38, .24], [.62, .86
 car('Peel|P50', row('round', [1.37, 1.04, 1.20, 1.0, .2, .17], [.56, .74, .18, .24, .1], 'hub', 'twodoor door:.55 rtrike smooth', 'the smallest road car ever made'),
   front(['egg', .12, .28, .02, -.14, 1, 0], [0], [0, 0, 0]),
   rear([.3, .4, -.04, -.14, { shape: 'egg' }]), { style: { rc: .24, sr: .14, tumble: .05, crown: .06, bumper: 'paint' } });
+
+// ======== saloons ========
+car('Mercedes-Benz|230E W124', row('wedge', [4.74, 1.74, 1.43, 2.80, .82, .31], [.70, .92, 1.25, .86, .55], 'hub', 'door:1.12 thickd boot:.5 rub chromeline clad', 'upright, solid three-box; ribbed tail lamps'),
+  front(['box', .3, .76, -.04, -.18, 2], [.27, -.02, -.19, 'h', 'chrome', .24], [.5, -.3, -.4]),
+  rear([.4, .78, -.02, -.2, { r: .012, amber: [-.09, -.02], white: [-.14, -.09] }]), { style: { rc: .14, sr: .08 } });
+car('Jaguar|XJ8 X308', row('round', [5.02, 1.80, 1.32, 2.87, .88, .33], [.66, .86, 1.45, .92, .62], 'multi', 'door:1.12 boot:.72 chromewin chromeline paintbumper', 'long, low and sleek; four round lamps'),
+  front(['egg', .34, .76, -.03, -.19, 2, 0], [.24, -.06, -.2, 'v', 'chrome', .2], [.5, -.3, -.42]),
+  rear([.52, .8, -.01, -.2, { r: .06, white: [-.14, -.08] }]), { style: { rc: .3, sr: .14 } });
+like('Jaguar|XJ6 X300', 'Jaguar|XJ8 X308', { wheels: 'hub' });
+like('Jaguar|XJR X308', 'Jaguar|XJ8 X308', { wheels: 'mesh', add: 'spoiler' });
+car('Audi|A6 4.2 Quattro C5', row('round', [4.80, 1.81, 1.44, 2.76, .97, .33], [.70, .96, 1.18, 1.0, .7], 'five', 'door:1.12 thickd boot:.46 rub flare', 'arched roofline; one tall grille'),
+  front(['swept', .32, .78, -.02, -.15, 2], [.28, -.02, -.2, 'h', 'chrome', .24], [.55, -.29, -.44]),
+  rear([.46, .8, -.02, -.17, { r: .04, white: [-.12, -.07] }]), { style: { rc: .3, sr: .13 } });
+car('Citroen|XM V6', row('wedge', [4.71, 1.79, 1.39, 2.85, 1.0, .31], [.60, .92, 1.2, .9, .66], 'hub', 'door:1.12 boot:.28 rub blackmirrors kick', 'needle nose; kinked rear side window'),
+  front(['wedge', .24, .78, -.03, -.11], [.18, -.05, -.09, 'h', 'black'], [.5, -.22, -.36]),
+  rear([.3, .8, -.01, -.18, { r: .012 }], { panel: [-.3, .3, -.16, -.02, '#5d1016'] }), { style: { rc: .2, sr: .08 } });
+car('Lexus|LS400', row('round', [5.0, 1.82, 1.42, 2.82, .98, .32], [.70, .92, 1.3, .94, .6], 'slots', 'door:1.12 boot:.62 rub chromeline paintbumper', 'quiet, smooth luxury saloon'),
+  front(['box', .3, .8, -.04, -.17, 2], [.26, -.04, -.16, 'h', 'chrome', .24], [.5, -.3, -.42]),
+  rear([.4, .82, -.02, -.18, { r: .03, white: [-.13, -.07] }], { panel: [-.4, .4, -.16, -.04, '#7a0b12'] }), { style: { rc: .24, sr: .12 } });
+car('Audi|S4 B5', row('round', [4.49, 1.73, 1.42, 2.61, .93, .32], [.70, .95, 1.12, .96, .66], 'five', 'door:1.12 thickd boot:.46 spoiler sideskirt fogs', 'rounded B5 with silver mirrors'),
+  front(['swept', .3, .74, -.02, -.16], [.24, -.04, -.17, 'h', 'chrome', .2], [.52, -.29, -.45], { fog: [.62, -.36, .07, .04] }),
+  rear([.48, .77, -.02, -.16, { r: .05, white: [-.11, -.06] }]), { style: { rc: .32, sr: .13 } });
+car('Saab|9-5 Aero', row('round', [4.83, 1.79, 1.45, 2.70, 1.02, .32], [.70, .95, 1.2, .96, .66], 'five', 'door:1.12 boot:.46 sideskirt chromeline fogs spoiler', 'three-part grille; chunky tail'),
+  front(['swept', .34, .78, -.02, -.15], [.12, -.04, -.18, 'h', 'chrome', .09], [.55, -.29, -.45], { fog: [.62, -.35, .08, .04] }),
+  rear([.46, .8, -.02, -.19, { r: .05, white: [-.13, -.08] }]), { style: { rc: .3, sr: .13 } });
+like('Saab|9-5 Aero 2.3T', 'Saab|9-5 Aero', { wheels: 'multi' });
+car('Jaguar|S-Type R', row('round', [4.86, 1.82, 1.42, 2.91, .86, .34], [.68, .93, 1.35, 1.0, .72], 'multi', 'door:1.12 boot:.48 chromewin spoiler sideskirt', 'retro oval grille; four oval lamps'),
+  front(['egg', .34, .76, -.02, -.18, 2, 0], [.22, -.04, -.22, 'mesh', 'chrome', .18], [.56, -.3, -.44]),
+  rear([.44, .76, -.04, -.14, { shape: 'egg' }]), { style: { rc: .36, sr: .16 } });
+like('Jaguar|S-Type R 4.2 V8', 'Jaguar|S-Type R', { wheels: 'five' });
+car('Rover|75 V6', row('round', [4.75, 1.78, 1.43, 2.75, .92, .31], [.68, .93, 1.2, .94, .62], 'multi', 'door:1.12 thickd boot:.5 chromewin chromeline', 'twin round lamps; chrome everywhere'),
+  front(['egg', .4, .72, -.02, -.19, 2, 0], [.26, -.04, -.18, 'v', 'chrome', .2], [.45, -.29, -.42]),
+  rear([.48, .77, -.02, -.19, { r: .08, white: [-.13, -.08] }]), { style: { rc: .32, sr: .14 } });
+car('Vauxhall|Omega 3.0 V6', row('round', [4.89, 1.79, 1.45, 2.73, 1.0, .32], [.70, .95, 1.2, .94, .66], 'multi', 'door:1.12 thickd boot:.5 rub', 'big smooth Vauxhall'),
+  front(['swept', .28, .78, -.02, -.15], [.24, -.07, -.15, 'h', 'chrome', .2], [.52, -.29, -.44]),
+  rear([.4, .8, -.02, -.18, { r: .03, white: [-.12, -.07] }]), { style: { rc: .28, sr: .12 } });
+like('Vauxhall|Omega 3.0 MV6', 'Vauxhall|Omega 3.0 V6', { wheels: 'five', add: 'spoiler fogs' });
+car('Honda|Legend V6', row('wedge', [4.98, 1.81, 1.40, 2.91, 1.0, .32], [.66, .90, 1.3, .9, .6], 'five', 'door:1.12 thickd boot:.56 rub paintbumper', 'long flat executive saloon'),
+  front(['box', .3, .78, -.04, -.15], [.24, -.05, -.14, 'h', 'chrome', .2], [.5, -.28, -.4]),
+  rear([.36, .82, -.02, -.18, { r: .02, white: [-.13, -.07] }], { panel: [-.36, .36, -.16, -.04, '#7a0b12'] }), { style: { rc: .2, sr: .1 } });
+car('Dodge|Neon SRT-4', row('round', [4.44, 1.71, 1.42, 2.67, .90, .32], [.66, .98, .95, 1.1, .7], 'five', 'door:1.15 boot:.45 spoiler scoop sideskirt fogs', 'bonnet scoop; tall wing'),
+  front(['egg', .36, .72, .0, -.16, 1, 0], [.24, -.08, -.18, 'mesh', 'black'], [.55, -.27, -.45], { fog: [.62, -.36, .08, .06] }),
+  rear([.46, .78, -.01, -.16, { r: .06, white: [-.11, -.06] }]), { style: { rc: .4, sr: .17 } });
+car('Ford|Mondeo ST200', row('round', [4.56, 1.75, 1.38, 2.70, .92, .32], [.66, .94, 1.12, .98, .62], 'multi', 'door:1.12 thickd boot:.46 spoiler sideskirt fogs', 'oval-faced Mondeo with a body kit'),
+  FACES['Ford|Mondeo ST200'].front, rear([.48, .78, -.02, -.19, { r: .06, white: [-.13, -.08] }]), { style: { rc: .34, sr: .14 } });
+car('Vauxhall|Cavalier GSi 2000', row('wedge', [4.43, 1.70, 1.38, 2.60, .88, .30], [.62, .92, 1.1, .92, .6], 'five', 'door:1.12 boot:.42 spoiler sideskirt blackmirrors rub fogs', 'slim nose; GSi kit'),
+  FACES['Vauxhall|Cavalier 2.0 Estate'].front, rear([.42, .78, -.02, -.19, { r: .012, amber: [-.08, -.03] }], { panel: [-.42, .42, -.17, -.05, '#5d1016'] }), { style: { rc: .18, sr: .08 } });
+car('Vauxhall|Vectra B GSi 2.5 V6', row('round', [4.50, 1.71, 1.40, 2.64, .90, .31], [.66, .93, 1.1, 1.0, .64], 'five', 'door:1.12 thickd boot:.44 spoiler sideskirt fogs', 'mirrors flowing out of the bonnet'),
+  front(['swept', .28, .74, -.03, -.14], [.2, -.06, -.14, 'h', 'chrome'], [.5, -.27, -.43], { fog: [.62, -.35, .07, .035] }),
+  rear([.46, .78, -.02, -.18, { r: .04, white: [-.13, -.08] }]), { style: { rc: .32, sr: .13 } });
+car('Renault|Laguna 2.0 16v', row('round', [4.51, 1.75, 1.43, 2.67, .94, .30], [.66, .94, 1.14, 1.0, .66], 'hub', 'door:1.12 thickd boot:.26 rub', 'smooth 1990s liftback'),
+  front(['swept', .26, .72, -.03, -.13], [.1, -.06, -.11, 'h', 'black'], [.46, -.27, -.41]),
+  rear([.44, .78, -.02, -.16, { r: .04, white: [-.11, -.06] }]), { style: { rc: .32, sr: .14 } });
+car('Renault|Laguna 3.0 V6', row('modern', [4.70, 1.81, 1.45, 2.76, .96, .32], [.66, .96, 1.15, 1.08, .72], 'multi', 'door:1.12 thickd boot:.24', 'sloping liftback'),
+  front(['swept', .34, .8, .02, -.11], [.14, -.04, -.1, 'h', 'chrome'], [.55, -.26, -.45]),
+  rear([.46, .82, .02, -.11, { shape: 'swept' }]), { style: { rc: .34, sr: .14 } });
+car('Volvo|940 Turbo', row('box', [4.87, 1.75, 1.41, 2.77, .88, .31], [.72, .93, 1.25, .66, .44], 'five', 'door:1.12 thickd boot:.72 blackbumper rub blackmirrors', 'the brick: upright and square'),
+  FACES['Volvo|850 2.5 Estate'].front, rear([.5, .8, -.02, -.22, { r: .012, amber: [-.09, -.03], white: [-.15, -.09] }], { panel: [-.5, .5, -.2, -.06, '#5d1016'] }), { style: { rc: .1, sr: .05 } });
+car('Toyota|Corolla E120 1.4 VVT-i', row('modern', [4.41, 1.71, 1.47, 2.60, .90, .30], [.72, .98, 1.05, 1.0, .6], 'hub', 'door:1.12 thickd boot:.42', 'plain, tall small saloon'),
+  FACES['Toyota|Corolla 1.6 Estate'].front, rear([.5, .76, -.02, -.16, { r: .04, white: [-.11, -.06] }]), { style: { rc: .3, sr: .12 } });
+car('Audi|A3 1.6 TDI', row('modern', [4.45, 1.80, 1.42, 2.64, .88, .31], [.70, .96, 1.12, 1.0, .64], 'multi', 'door:1.12 thickd boot:.42', 'neat small saloon'),
+  front(['wedge', .36, .8, .0, -.13, 2, 0], [.3, -.02, -.26, 'h', 'chrome', .22], [.55, -.3, -.44]),
+  rear([.46, .82, .0, -.13, { r: .03 }]), { style: { rc: .28, sr: .11 } });
+car('Audi|80 Quattro 2.0', row('round', [4.39, 1.69, 1.40, 2.55, .92, .30], [.66, .92, 1.15, .86, .56], 'hub', 'door:1.1 thickd boot:.52 rub paintbumper', 'smooth jelly-mould saloon'),
+  front(['box', .3, .72, -.04, -.15], [.27, -.03, -.16, 'h', 'chrome', .27], [.48, -.28, -.4]),
+  rear([.36, .78, -.02, -.18, { r: .02, amber: [-.08, -.03] }], { panel: [-.36, .36, -.16, -.04, '#7a0b12'] }), { style: { rc: .2, sr: .1 } });
+car('Mitsubishi|Carisma 1.6', row('round', [4.45, 1.71, 1.41, 2.55, .94, .30], [.68, .94, 1.1, .96, .62], 'hub', 'door:1.12 thickd boot:.4 rub', 'as ordinary as cars get'),
+  front(['swept', .26, .72, -.03, -.15], [.18, -.06, -.13, 'h', 'chrome'], [.46, -.28, -.41]),
+  rear([.5, .76, -.02, -.17, { r: .04, white: [-.11, -.06] }]), { style: { rc: .3, sr: .13 } });
+car('Ford|Escort 1.3 LX', row('round', [4.30, 1.69, 1.40, 2.52, .86, .29], [.68, .93, 1.1, .92, .56], 'hub', 'door:1.08 thickd boot:.4 rub', 'oval-grilled Escort with a boot'),
+  front(['swept', .28, .7, -.04, -.15], [.2, -.07, -.14, 'h', 'chrome', .14], [.44, -.27, -.4]),
+  rear([.44, .76, -.02, -.18, { r: .06, white: [-.12, -.07] }]), { style: { rc: .32, sr: .13 } });
+car('Lada|1200 S', row('box', [4.04, 1.61, 1.44, 2.42, .60, .30], [.74, .92, 1.0, .58, .42], 'hub', 'door:1.0 thind boot:.62 chrome chromewin chromeline', 'round lamps; chrome bumpers; very square'),
+  front(['egg', .5, .68, -.02, -.2, 1, 0], [.46, -.03, -.2, 'h', 'chrome', .46], [0, 0, 0]),
+  rear([.58, .74, -.02, -.24, { r: .012, amber: [-.09, -.02], white: [-.16, -.1] }]), { style: { rc: .07, sr: .05, bumper: 'chrome' } });
+car('Austin|Allegro 1.1', row('round', [3.85, 1.61, 1.40, 2.44, .72, .29], [.68, .93, 1.0, .7, .7], 'hub', 'door:1.05 thickd boot:.3 chromewin', 'the dumpy one with the bulging sides'),
+  front(['egg', .46, .66, -.02, -.2, 1, 0], [.4, -.05, -.18, 'h', 'chrome', .4], [0, 0, 0]),
+  rear([.52, .72, -.03, -.17, { r: .05, amber: [-.09, -.03] }]), { style: { rc: .26, sr: .16, bumper: 'chrome' } });
+car('Skoda|Estelle 130L', row('box', [4.20, 1.61, 1.40, 2.40, .78, .29], [.70, .90, 1.1, .6, .46], 'hub', 'door:1.0 thind boot:.66 blackbumper blackmirrors rub vents', 'engine in the back'),
+  front(['box', .36, .7, -.04, -.17], [0], [.34, -.3, -.38]),
+  rear([.48, .74, -.02, -.2, { r: .012, amber: [-.08, -.02] }], { panel: [-.46, .46, -.18, -.06, '#15161a'] }), { style: { rc: .1, sr: .07 } });
+car('Citroen|C4 1.6 HDi', row('modern', [4.77, 1.77, 1.46, 2.71, .94, .31], [.68, .97, 1.05, 1.12, .7], 'hub', 'door:1.1 thickd boot:.4', 'long tail; chevron grille'),
+  front(['swept', .34, .78, .02, -.16], [.3, -.05, -.09, 'h', 'chrome'], [.46, -.28, -.45]),
+  rear([.52, .8, .02, -.14, { shape: 'swept' }]), { style: { rc: .36, sr: .15 } });
+car('Lancia|Thema 2.0 Turbo', row('box', [4.59, 1.75, 1.43, 2.66, .96, .31], [.68, .93, 1.2, .72, .42], 'multi', 'door:1.12 thickd boot:.56 rub chromewin', 'crisp Italian three-box'),
+  front(['box', .3, .76, -.04, -.15], [.26, -.04, -.15, 'h', 'chrome', .24], [.5, -.29, -.4]),
+  rear([.44, .8, -.02, -.2, { r: .012, amber: [-.08, -.03] }], { panel: [-.44, .44, -.18, -.05, '#5d1016'] }), { style: { rc: .12, sr: .07 } });
+car('Honda|Civic 1.4 LS', row('round', [4.45, 1.70, 1.38, 2.62, .88, .29], [.66, .90, 1.08, .92, .6], 'hub', 'door:1.12 thickd boot:.44', 'low-nosed saloon'),
+  front(['swept', .26, .72, -.03, -.13], [.16, -.05, -.09, 'h', 'chrome'], [.44, -.25, -.39]),
+  rear([.46, .76, -.02, -.17, { r: .03, amber: [-.07, -.02] }]), { style: { rc: .24, sr: .11 } });
+car('Nissan|Primera 1.8 SE', row('round', [4.43, 1.72, 1.41, 2.60, .90, .30], [.68, .94, 1.08, .96, .6], 'multi', 'door:1.12 thickd boot:.42 rub', 'tidy Japanese family saloon'),
+  front(['swept', .3, .74, -.02, -.15], [.22, -.05, -.13, 'mesh', 'chrome', .18], [.46, -.28, -.41]),
+  rear([.48, .78, -.02, -.17, { r: .04, white: [-.11, -.06] }]), { style: { rc: .28, sr: .12 } });
+car('Triumph|Herald 1200', row('box', [3.89, 1.52, 1.32, 2.33, .62, .29], [.70, .86, 1.05, .34, .2], 'hub', 'twodoor door:1.0 thind boot:.68 chrome chromewin chromeline', 'big glass; little tail fins'),
+  front(['egg', .48, .66, -.01, -.19, 1, 0], [.42, -.04, -.17, 'h', 'chrome', .42], [0, 0, 0]),
+  rear([.56, .7, .02, -.2, { r: .03, amber: [-.07, -.01] }]), { style: { rc: .14, sr: .08, bumper: 'chrome' } });
+car('Austin|Princess 2200', row('wedge', [4.46, 1.73, 1.41, 2.67, .90, .31], [.64, .93, 1.15, .9, .62], 'hub', 'door:1.1 thickd boot:.34 chromewin rub', 'the wedge with a sloping tail'),
+  front(['wedge', .3, .76, -.03, -.16, 2, 0], [.26, -.05, -.15, 'h', 'chrome', .24], [.46, -.29, -.39]),
+  rear([.46, .78, -.02, -.18, { r: .02, amber: [-.08, -.03] }]), { style: { rc: .16, sr: .1, bumper: 'chrome' } });
+car('Hillman|Imp', row('box', [3.58, 1.53, 1.38, 2.08, .62, .27], [.68, .88, .92, .46, .22], 'hub', 'twodoor door:.95 thind boot:.62 chrome chromewin chromeline', 'tiny rear-engined saloon'),
+  front(['egg', .48, .66, -.01, -.19, 1, 0], [.3, -.07, -.12, 'h', 'chrome', .3], [0, 0, 0]),
+  rear([.56, .7, -.02, -.22, { r: .04, amber: [-.09, -.03] }]), { style: { rc: .14, sr: .09, bumper: 'chrome' } });
+car('Trabant|601', row('box', [3.56, 1.50, 1.44, 2.02, .68, .28], [.70, .91, .92, .46, .22], 'hub', 'twodoor door:.95 thind boot:.56 chrome chromewin', 'plastic-bodied; oval grille'),
+  front(['egg', .46, .64, -.03, -.21, 1, 0], [.42, -.05, -.19, 'h', 'chrome', .34], [0, 0, 0]),
+  rear([.58, .7, -.02, -.28, { r: .02, amber: [-.1, -.02] }]), { style: { rc: .12, sr: .09, bumper: 'chrome' } });
+car('Wartburg|353', row('box', [4.22, 1.64, 1.49, 2.45, .72, .31], [.74, .95, 1.05, .52, .36], 'hub', 'door:1.0 thind boot:.7 chrome chromewin chromeline', 'square East German saloon'),
+  front(['box', .48, .72, -.04, -.18], [.46, -.04, -.18, 'h', 'chrome', .46], [0, 0, 0]),
+  rear([.56, .74, -.02, -.24, { r: .012, amber: [-.09, -.02] }]), { style: { rc: .08, sr: .06, bumper: 'chrome' } });
+car('Moskvich|412', row('box', [4.09, 1.55, 1.48, 2.40, .68, .31], [.76, .95, 1.02, .52, .4], 'hub', 'door:1.0 thind boot:.64 chrome chromewin chromeline', 'tall Soviet saloon'),
+  front(['egg', .48, .66, -.02, -.2, 1, 0], [.44, -.04, -.19, 'v', 'chrome', .44], [0, 0, 0]),
+  rear([.58, .72, -.02, -.28, { r: .02, amber: [-.1, -.02] }]), { style: { rc: .08, sr: .07, bumper: 'chrome' } });
+car('Chrysler|300C 3.0 CRD', row('box', [5.0, 1.88, 1.48, 3.05, .96, .36], [.82, 1.06, 1.4, .72, .56], 'five', 'door:1.15 thickd boot:.55 chromewin chromeline flare', 'slab sides; tiny windows; huge grille'),
+  front(['box', .5, .86, -.02, -.19, 2], [.44, -.01, -.26, 'mesh', 'chrome', .4], [.6, -.34, -.46]),
+  rear([.62, .86, -.02, -.24, { r: .03, white: [-.14, -.08] }]), { style: { rc: .18, sr: .08 } });
+
+// ======== coupes ========
+const coupe = (dims, shape, wheels, extras, look) => row('round', dims, shape, wheels, 'twodoor thickd ' + extras, look);
+car('Honda|Prelude Mk4 VTEC', coupe([4.44, 1.77, 1.29, 2.55, .94, .31], [.58, .84, 1.25, .92, .6], 'five', 'door:1.3 boot:.38 spoiler', 'very low, wide coupe'),
+  front(['wedge', .28, .76, -.01, -.11], [.18, -.04, -.08, 'h', 'black'], [.48, -.22, -.36]),
+  rear([.28, .84, -.02, -.14, { r: .03 }], { panel: [-.28, .28, -.12, -.02, '#5d1016'] }), { style: { rc: .32, sr: .13 } });
+car('Toyota|Soarer 2.5 GT', coupe([4.86, 1.79, 1.34, 2.69, 1.0, .32], [.62, .87, 1.4, .98, .66], 'five', 'door:1.35 boot:.5 spoiler', 'long, smooth grand tourer'),
+  front(['egg', .34, .78, -.02, -.14, 2, 0], [.16, -.05, -.1, 'mesh', 'black'], [.5, -.24, -.4]),
+  rear([.3, .82, -.02, -.15, { r: .04 }], { panel: [-.3, .3, -.13, -.03, '#7a0b12'] }), { style: { rc: .36, sr: .15 } });
+car('Vauxhall|Astra Coupe Turbo', coupe([4.27, 1.71, 1.39, 2.61, .88, .31], [.66, .94, 1.12, 1.02, .7], 'five', 'door:1.3 boot:.34 spoiler sideskirt fogs', 'arched coupe roof'),
+  front(['swept', .26, .72, -.03, -.15], [.22, -.07, -.14, 'h', 'black'], [.5, -.26, -.45], { fog: [.62, -.36, .07, .045] }),
+  rear([.54, .79, -.01, -.17, { r: .04, white: [-.12, -.07] }]), { style: { rc: .32, sr: .13 } });
+car('Saab|9-3 Viggen', coupe([4.63, 1.71, 1.42, 2.60, .98, .32], [.70, .95, 1.15, .94, .7], 'five', 'door:1.3 boot:.34 spoiler sideskirt fogs', 'three-door Saab with a floating wing'),
+  front(['swept', .32, .76, -.02, -.14], [.11, -.03, -.17, 'h', 'chrome', .08], [.55, -.28, -.45], { lip: 1 }),
+  rear([.48, .8, -.02, -.17, { r: .04, white: [-.12, -.07] }]), { style: { rc: .28, sr: .12 } });
+car('Peugeot|406 Coupe V6', coupe([4.62, 1.78, 1.35, 2.70, .98, .32], [.62, .90, 1.25, 1.02, .72], 'multi', 'door:1.35 boot:.52', 'Italian-styled; slim lamps'),
+  front(['swept', .28, .78, -.01, -.11], [.2, -.1, -.16, 'mesh', 'chrome'], [.52, -.26, -.4]),
+  rear([.42, .82, -.02, -.13, { r: .02, white: [-.09, -.05] }]), { style: { rc: .36, sr: .15 } });
+like('Peugeot|406 Coupe 3.0 V6', 'Peugeot|406 Coupe V6', { wheels: 'five' });
+car('Mazda|RX-8 231', row('round', [4.43, 1.77, 1.34, 2.70, .85, .33], [.60, .90, 1.25, 1.06, .72], 'five', 'door:1.2 thickd boot:.34 flare spoiler', 'bulging arches; rear half-doors'),
+  front(['egg', .4, .76, .0, -.14, 1, 0], [.3, -.14, -.3, 'mesh', 'black', .2], [0, 0, 0], { fog: [.62, -.32, .08, .05] }),
+  rear([.5, .8, -.01, -.15, { shape: 'egg', round: [[.65, -.08, .05]] }]), { style: { rc: .4, sr: .16 } });
+car('Mitsubishi|FTO GPX MIVEC', coupe([4.32, 1.74, 1.30, 2.50, .92, .31], [.60, .88, 1.15, .96, .6], 'five', 'door:1.3 boot:.34 spoiler sideskirt', 'short-tailed Japanese coupe'),
+  front(['wedge', .3, .74, -.01, -.11], [.14, -.04, -.08, 'h', 'black'], [.52, -.23, -.38]),
+  rear([.3, .8, -.02, -.14, { r: .03 }], { panel: [-.3, .3, -.12, -.02, '#5d1016'] }), { style: { rc: .32, sr: .14 } });
+car('Ford|Puma 1.7', coupe([3.98, 1.67, 1.34, 2.45, .76, .30], [.66, .94, .95, 1.02, .74], 'five', 'door:1.25 boot:.2 flare', 'big cat-eye lamps; curvy little coupe'),
+  front(['swept', .3, .7, .04, -.14], [.18, -.1, -.14, 'h', 'black'], [.42, -.26, -.4], { fog: [.6, -.34, .06, .04] }),
+  rear([.52, .77, -.01, -.14, { shape: 'almond', white: [-.09, -.05] }]), { style: { rc: .42, sr: .18 } });
+car('Alfa Romeo|GTV 2.0 Twin Spark', row('wedge', [4.29, 1.73, 1.32, 2.54, .92, .31], [.58, .88, 1.2, 1.0, .5], 'five', 'twodoor door:1.3 thickd boot:.4', 'wedge with a slash up the side; twin round lamps'),
+  front(['egg', .34, .66, -.04, -.14, 2, 0], [.1, -.02, -.16, 'h', 'chrome', .02], [.5, -.24, -.36]),
+  rear([.14, .84, -.03, -.1, { r: .01 }]), { style: { rc: .28, sr: .1 } });
+car('Citroen|Xsara VTS 2.0', coupe([4.17, 1.71, 1.39, 2.54, .86, .31], [.66, .94, 1.08, 1.0, .68], 'five', 'door:1.25 spoiler sideskirt fogs rub', 'sporty three-door'),
+  front(['swept', .24, .72, -.03, -.14], [.18, -.06, -.11, 'h', 'black'], [.48, -.26, -.42], { fog: [.6, -.33, .08, .04] }),
+  rear([.52, .78, .0, -.15, { shape: 'wedge', white: [-.11, -.07] }]), { style: { rc: .28, sr: .12 } });
+car('Audi|TT 225 Quattro', row('mpv', [4.04, 1.76, 1.35, 2.42, .89, .33], [.66, .94, 1.12, .78, .62], 'five', 'twodoor door:1.2 thickd arch:.14 boot:.3 flare twinpipe', 'domed roof; round everything'),
+  front(['wedge', .36, .78, -.01, -.14, 1, 0], [.3, -.05, -.16, 'h', 'black', .26], [.55, -.28, -.45]),
+  rear([.46, .8, -.02, -.14, { shape: 'egg' }]), { style: { rc: .42, sr: .18, tumble: .2 } });
+car('Toyota|Celica 1.8 VVT-i', row('modern', [4.34, 1.73, 1.31, 2.60, .90, .32], [.56, .90, 1.1, 1.1, .7], 'five', 'twodoor door:1.3 thickd boot:.24 spoiler', 'sharp nose; tall claw-like lamps'),
+  front(['swept', .32, .74, .06, -.14], [.2, -.14, -.24, 'mesh', 'black'], [0, 0, 0], { fog: [.6, -.3, .1, .07] }),
+  rear([.52, .8, -.01, -.14, { shape: 'drop', white: [-.09, -.05] }]), { style: { rc: .34, sr: .12 } });
+car('Toyota|Paseo 1.5', coupe([4.16, 1.66, 1.30, 2.38, .86, .29], [.62, .86, 1.05, .92, .6], 'hub', 'door:1.25 boot:.44', 'small soft-shaped coupe'),
+  front(['almond', .28, .7, -.02, -.13], [.14, -.06, -.1, 'h', 'black'], [.4, -.24, -.36]),
+  rear([.34, .76, -.02, -.14, { r: .05 }]), { style: { rc: .36, sr: .15 } });
+car('Mazda|MX-3 1.8 V6', coupe([4.21, 1.70, 1.31, 2.46, .86, .30], [.60, .88, 1.05, .98, .56], 'five', 'door:1.3 boot:.26 spoiler', 'slim-faced coupe'),
+  front(['wedge', .26, .7, -.01, -.1], [.1, -.04, -.07, 'h', 'black'], [.44, -.22, -.36]),
+  rear([.3, .78, -.02, -.14, { r: .02 }], { panel: [-.3, .3, -.12, -.03, '#5d1016'] }), { style: { rc: .34, sr: .14 } });
+car('Chrysler|Crossfire 3.2', row('round', [4.06, 1.77, 1.31, 2.40, .80, .34], [.66, .92, 1.45, .8, .9], 'six', 'twodoor door:1.1 thickd boot:.1 flare smooth vents arch:.08', 'long bonnet; boat tail'),
+  front(['swept', .36, .76, .0, -.13], [.3, -.04, -.14, 'h', 'chrome', .22], [.6, -.26, -.42]),
+  rear([.34, .8, -.06, -.16, { r: .03 }]), { style: { rc: .4, sr: .16, tumble: .2 } });
+
+// ======== off-roaders ========
+const truck = (dims, shape, wheels, extras, look) => row('box', dims, shape, wheels, 'lift flare blackhandles ' + extras, look);
+car('Land Rover|Range Rover P38 4.6 HSE', truck([4.71, 1.89, 1.82, 2.75, .90, .38], [.98, 1.18, 1.1, .5, .12], 'five', 'door:1.05 thind clad', 'square and stately'),
+  front(['box', .48, .86, -.04, -.18, 2], [.44, -.04, -.18, 'h', 'black', .44], [.6, -.34, -.46]),
+  rear([.66, .88, -.02, -.3, { r: .012, amber: [-.1, -.03], white: [-.18, -.1] }]), { style: { rc: .1, sr: .08 } });
+car('Land Rover|Discovery 1 V8', truck([4.52, 1.79, 1.93, 2.54, .84, .38], [.98, 1.18, 1.0, .46, .1], 'five', 'door:1.0 thind spare rails step', 'stepped roof; spare on the back door'),
+  front(['box', .44, .76, -.04, -.18], [.4, -.04, -.18, 'h', 'black', .4], [.5, -.32, -.42]),
+  rear([.66, .82, -.3, -.5, { r: .012, amber: [-.38, -.32] }]), { style: { rc: .08, sr: .07 } });
+like('Land Rover|Discovery 1 3.9 V8', 'Land Rover|Discovery 1 V8', { wheels: 'six' });
+car('Land Rover|Freelander 2 TD4', row('modern', [4.50, 1.91, 1.74, 2.66, .90, .38], [.90, 1.14, 1.12, .7, .14], 'five', 'door:1.08 thickd lift flare clad', 'chunky modern SUV'),
+  front(['wedge', .46, .86, -.02, -.16, 2, 0], [.42, -.03, -.16, 'mesh', 'chrome', .4], [.6, -.32, -.45]),
+  rear([.66, .88, .06, -.2, { r: .04, white: [-.1, -.05] }]), { style: { rc: .24, sr: .11 } });
+car('Suzuki|SJ410', truck([3.43, 1.46, 1.69, 2.03, .58, .34], [.96, 1.10, .9, .24, .06], 'hub', 'twodoor door:.9 thind spare open tonneau', 'tiny upright soft-top four-wheel drive'),
+  front(['egg', .4, .56, -.05, -.21, 1, 0], [.34, -.03, -.24, 'v', 'black', .34], [0, 0, 0]),
+  rear([.56, .68, -.14, -.3, { r: .02 }]), { style: { rc: .06, sr: .05, tumble: .03 } });
+car('Suzuki|SJ413 Samurai', truck([3.43, 1.53, 1.67, 2.03, .58, .35], [.96, 1.10, .9, .26, .06], 'five', 'twodoor door:.9 thind spare', 'tiny upright four-wheel drive'),
+  front(['box', .44, .62, -.05, -.19], [.4, -.04, -.22, 'h', 'black', .4], [0, 0, 0]),
+  rear([.6, .72, -.14, -.3, { r: .02 }]), { style: { rc: .06, sr: .05, tumble: .04 } });
+car('Lada|Niva 1600', truck([3.72, 1.68, 1.64, 2.20, .70, .34], [.92, 1.08, 1.0, .44, .26], 'hub', 'twodoor door:1.0 thind', 'the Soviet mountain goat'),
+  front(['egg', .48, .68, -.03, -.21, 1, 0], [.44, -.04, -.2, 'h', 'chrome', .44], [0, 0, 0]),
+  rear([.64, .76, -.02, -.28, { r: .012, amber: [-.1, -.03] }]), { style: { rc: .07, sr: .06 } });
+car('Suzuki|Vitara 1.6', truck([3.62, 1.63, 1.66, 2.20, .66, .34], [.88, 1.06, .95, .6, .14], 'five', 'twodoor door:1.0 thind spare', 'short three-door with a spare'),
+  front(['box', .42, .7, -.04, -.17], [.38, -.04, -.17, 'h', 'black', .38], [.44, -.3, -.4]),
+  rear([.6, .76, -.2, -.36, { r: .012, amber: [-.26, -.21] }]), { style: { rc: .16, sr: .08 } });
+car('Hyundai|Santa Fe 2.2 CRDi', row('round', [4.68, 1.89, 1.73, 2.70, .94, .37], [.90, 1.14, 1.15, .86, .2], 'five', 'door:1.08 thickd lift flare clad rails', 'big soft-edged seven-seater'),
+  front(['swept', .44, .86, -.01, -.16], [.4, -.05, -.16, 'h', 'chrome', .34], [.6, -.32, -.45]),
+  rear([.66, .88, .08, -.22, { r: .06, white: [-.12, -.06] }]), { style: { rc: .3, sr: .14 } });
+car('Toyota|RAV4 Mk1 3-Door', row('round', [3.75, 1.70, 1.66, 2.20, .78, .33], [.88, 1.08, .9, .76, .14], 'five', 'twodoor door:1.05 thickd lift flare clad spare', 'rounded little SUV'),
+  front(['swept', .34, .74, -.02, -.15], [.26, -.05, -.13, 'mesh', 'black'], [.5, -.28, -.44], { fog: [.62, -.34, .06, .04] }),
+  rear([.64, .8, -.14, -.32, { r: .06, white: [-.22, -.17] }]), { style: { rc: .32, sr: .15 } });
+car('Mitsubishi|Shogun 3.2 DI-D', truck([4.80, 1.90, 1.89, 2.78, .90, .39], [1.0, 1.20, 1.15, .66, .08], 'five', 'door:1.05 thickd spare clad rails', 'big square-arched 4x4'),
+  front(['wedge', .42, .86, -.03, -.19, 2, 0], [.36, -.03, -.19, 'h', 'chrome', .34], [.6, -.34, -.46]),
+  rear([.7, .9, -.02, -.34, { r: .03, white: [-.2, -.12] }]), { style: { rc: .16, sr: .09 } });
+car('Nissan|Terrano II 2.7 TDi', truck([4.67, 1.76, 1.83, 2.65, .84, .37], [.94, 1.15, 1.1, .6, .18], 'five', 'door:1.05 thind spare rails clad', 'kicked-up rear windows'),
+  front(['box', .4, .78, -.04, -.18], [.36, -.05, -.17, 'v', 'chrome', .34], [.5, -.32, -.43]),
+  rear([.66, .82, -.3, -.5, { r: .012, amber: [-.38, -.32] }]), { style: { rc: .12, sr: .08 } });
+car('Jeep|Cherokee XJ 4.0', truck([4.25, 1.79, 1.62, 2.58, .70, .37], [.92, 1.06, 1.05, .46, .18], 'five', 'door:1.05 thind rails blackbumper', 'flat slab sides; slatted grille'),
+  front(['box', .5, .76, -.03, -.17], [.44, -.02, -.18, 'v', 'chrome', .44], [0, 0, 0]),
+  rear([.68, .84, -.02, -.3, { r: .012, amber: [-.1, -.03], white: [-.18, -.11] }]), { style: { rc: .06, sr: .05 } });
+car('Isuzu|Trooper 3.0 DTi', truck([4.66, 1.84, 1.84, 2.76, .84, .38], [.98, 1.18, 1.1, .56, .06], 'five', 'door:1.05 thind spare clad', 'very square off-roader'),
+  front(['box', .48, .82, -.04, -.18], [.44, -.04, -.18, 'h', 'chrome', .44], [.56, -.34, -.45]),
+  rear([.68, .86, -.3, -.5, { r: .012 }]), { style: { rc: .1, sr: .08 } });
+car('Vauxhall|Frontera Sport 2.2', truck([4.27, 1.79, 1.72, 2.46, .80, .37], [.94, 1.14, 1.05, .76, .12], 'five', 'twodoor door:1.1 thind spare clad', 'short sporty off-roader'),
+  front(['swept', .42, .8, -.02, -.16], [.36, -.05, -.16, 'h', 'chrome', .32], [.54, -.3, -.44]),
+  rear([.66, .84, -.2, -.42, { r: .03, white: [-.3, -.24] }]), { style: { rc: .2, sr: .1 } });
+
+// ======== roadsters ========
+const roadster = (dims, shape, wheels, extras, look) => row('round', dims, shape, wheels, 'twodoor open tonneau ' + extras, look);
+car('BMW|Z3 1.9', roadster([4.02, 1.69, 1.29, 2.45, .74, .31], [.64, .88, 1.5, .62, .2], 'five', 'door:1.05 boot:.62 flare', 'long bonnet; side gills'),
+  front(['swept', .3, .72, -.04, -.14, 2, 0], [.2, -.06, -.17, 'v', 'chrome', .17], [.46, -.27, -.4]),
+  rear([.4, .76, -.02, -.16, { r: .04, white: [-.11, -.06] }]), { style: { rc: .34, sr: .14 } });
+car('Mercedes-Benz|SLK 230 Kompressor', roadster([4.0, 1.72, 1.29, 2.40, .80, .31], [.64, .92, 1.3, .7, .2], 'five', 'door:1.15 boot:.55 spoiler sideskirt', 'bonnet with twin ridges'),
+  front(['swept', .28, .76, -.02, -.15, 2], [.22, -.06, -.14, 'h', 'chrome', .18], [.5, -.28, -.42]),
+  rear([.4, .8, -.02, -.16, { r: .04, white: [-.11, -.06] }]), { style: { rc: .32, sr: .13 } });
+car('Mazda|MX-5 NB', roadster([3.96, 1.68, 1.23, 2.27, .80, .29], [.58, .82, 1.3, .66, .2], 'five', 'door:1.1 boot:.55', 'small, low and smiling'),
+  front(['almond', .28, .72, -.01, -.13], [.24, -.14, -.24, 'h', 'black', .18], [0, 0, 0], { fog: [.58, -.28, .07, .05] }),
+  rear([.4, .76, -.02, -.15, { shape: 'egg', white: [-.1, -.06] }]), { style: { rc: .42, sr: .17 } });
+car('Smart|Roadster', roadster([3.43, 1.62, 1.19, 2.36, .46, .28], [.60, .80, .8, .84, .18], 'six', 'door:1.15 boot:.5 smooth', 'tiny wheels-at-corners sports car'),
+  front(['egg', .34, .66, .0, -.13, 2, 0], [.2, -.14, -.22, 'mesh', 'black'], [.34, -.26, -.36]),
+  rear([.4, .74, -.02, -.14, { shape: 'egg', round: [[.5, -.08, .04], [.64, -.08, .04]] }]), { style: { rc: .36, sr: .15 } });
+car('Peugeot|307 CC 2.0', roadster([4.35, 1.76, 1.42, 2.61, .93, .31], [.68, .98, 1.02, 1.1, .3], 'multi', 'door:1.3 boot:.85', 'folding hard-top with a long tail'),
+  front(['swept', .28, .76, .04, -.14], [.22, -.14, -.3, 'mesh', 'black'], [0, 0, 0], { fog: [.62, -.34, .08, .05] }),
+  rear([.52, .82, .02, -.12, { shape: 'swept' }]), { style: { rc: .36, sr: .15 } });
+car('MG|Midget 1500', roadster([3.58, 1.53, 1.23, 2.03, .66, .28], [.66, .80, 1.2, .36, .14], 'hub', 'door:.9 boot:.55 blackbumper', 'tiny British sports car'),
+  front(['egg', .46, .66, -.01, -.19, 1, 0], [.34, -.07, -.17, 'mesh', 'chrome', .3], [0, 0, 0]),
+  rear([.52, .68, -.03, -.19, { r: .03, amber: [-.08, -.03] }]), { style: { rc: .2, sr: .12, bumper: 'black' } });
+car('MG|MGF 1.8i', roadster([3.91, 1.63, 1.26, 2.37, .78, .29], [.60, .86, 1.0, .72, .2], 'six', 'door:1.15 boot:.7', 'mid-engined with side intakes'),
+  front(['almond', .26, .7, -.01, -.13], [.16, -.12, -.18, 'mesh', 'black'], [.4, -.26, -.38]),
+  rear([.4, .76, -.02, -.15, { r: .06, white: [-.1, -.06] }]), { style: { rc: .4, sr: .16 } });
+
+// ======== vans and pickups ========
+car('Bedford|Rascal Van', row('van', [3.30, 1.40, 1.77, 1.84, .50, .27], [.80, 1.02, .45, .42, .04], 'hub', 'van door:.8 thind blackbumper blackmirrors blackhandles', 'tiny forward-control van'),
+  front(['box', .36, .6, -.05, -.17], [.3, -.07, -.14, 'h', 'black', .3], [.3, -.3, -.4]),
+  rear([.54, .66, -.04, -.3, { r: .012, amber: [-.12, -.05] }]), { style: { rc: .1, sr: .07 } });
+car('Honda|Acty Kei Van', row('van', [3.29, 1.40, 1.86, 1.90, .48, .26], [.80, 1.02, .42, .42, .04], 'hub', 'van door:.8 thind blackmirrors', 'Japanese microvan'),
+  front(['box', .38, .62, -.05, -.18], [.3, -.07, -.13, 'h', 'black', .3], [.3, -.3, -.4]),
+  rear([.56, .66, .02, -.3, { r: .012 }]), { style: { rc: .12, sr: .08, bumper: 'paint' } });
+car('Toyota|Previa 2.4', row('mpv', [4.75, 1.80, 1.80, 2.86, .90, .33], [.76, 1.06, .9, 1.25, .26], 'hub', 'door:1.05 thickd', 'one big egg'),
+  front(['wedge', .3, .76, -.02, -.12], [.2, -.05, -.11, 'h', 'black'], [.5, -.28, -.42]),
+  rear([.62, .82, .06, -.28, { r: .03, white: [-.14, -.08] }], { panel: [-.62, .62, -.12, .0, '#5d1016'] }), { style: { rc: .4, sr: .2, crown: .1 } });
+car('Ford|P100 Pickup', row('wedge', [4.73, 1.70, 1.57, 2.90, .80, .30], [.70, .98, 1.15, .7, .08], 'hub', 'twodoor door:1.05 thind bed boot:1.9 blackbumper blackmirrors rub', 'Sierra nose with a load bed'),
+  FACES['Ford|Sierra 2.0 GLS Estate'].front, rear([.62, .8, -.02, -.28, { r: .012, amber: [-.1, -.03] }]), { style: { rc: .14, sr: .08 } });
+car('Suzuki|Carry Kei Truck', row('box', [3.20, 1.40, 1.77, 1.90, .42, .26], [.82, 1.04, .34, .36, .04], 'hub', 'twodoor door:.7 thind bed boot:1.8 blackmirrors', 'cab-over micro pickup'),
+  front(['box', .4, .62, -.05, -.18], [.3, -.06, -.13, 'h', 'black', .3], [.3, -.3, -.4]),
+  rear([.52, .66, -.3, -.42, { r: .012 }]), { style: { rc: .08, sr: .06, bumper: 'black' } });
