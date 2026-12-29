@@ -3,9 +3,11 @@
 // grille, bumpers and wheels sitting flush on the surface. Proportions are from memory, not blueprints.
 import * as THREE from '/vendor/three.module.js';
 import { ESTATES } from './estates-data.js';
-import { FACES, drawFace, faceMaterial } from './photofaces.js';
+import { FACES as ESTATE_FACES, drawFace, faceMaterial } from './photofaces.js';
+import { CASTS, CAST_FACES } from './casts.js';
+const FACES = { ...ESTATE_FACES, ...CAST_FACES };
 
-export const estateRow = car => ESTATES[`${car.make}|${car.model}`];
+export const estateRow = car => ESTATES[`${car.make}|${car.model}`] || CASTS[`${car.make}|${car.model}`];
 const { lerp, clamp } = THREE.MathUtils;
 const sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -86,6 +88,8 @@ export function buildEstate(car, colour) {
   const [L, W, H, wb, fo] = dims;                       // metres: length, width, height, wheelbase, front overhang
   const [hn, hc, cowl, aRake, dRake0] = shape, dRake = fx && fx.drake !== undefined ? fx.drake : dRake0;           // nose height, waist height, cowl distance from nose, rakes
   const has = f => extras.split(' ').includes(f);
+  const num = (k, d) => { const t = extras.split(' ').find(x => x.startsWith(k + ':')); return t ? +t.slice(k.length + 1) : d; };
+  const boot = num('boot', 0);                        // saloons and coupes: how far the lid runs behind the rear glass
   const half = W / 2, zN = L / 2, zT = -L / 2, r = dims[5] || .31;
   const fz = zN - fo, rz = fz - wb, g = has('lift') ? .29 : styleName === 'van' ? .3 : .2, ra = r * 1.17;
   const sr = st.sr, rc = st.rc;
@@ -94,14 +98,15 @@ export function buildEstate(car, colour) {
   const add = (...m) => body.add(...m);
 
   // ---- the shell ----
-  const zCowl = zN - cowl, zA = zCowl - (aRake ?? st.a), zTb = zT + .045, zD = zTb + (dRake ?? st.d);
+  const zCowl = zN - cowl, zA = zCowl - (aRake ?? st.a), zTb = zT + .045 + boot, zD = zTb + (dRake ?? st.d);
   const deck = z => z > zCowl ? lerp(hn, hc, Math.pow(clamp((zN - z) / cowl, 0, 1), .62)) : lerp(hc, tailTop, clamp((zCowl - z) / (zCowl - zT), 0, 1));
   const endD = z => Math.min(zN - z, z - zT);
   const inset = (d, rad) => d >= rad ? 0 : rad - Math.sqrt(Math.max(0, rad * rad - (rad - d) * (rad - d)));
   const halfAt = z => half - inset(endD(z), rc) - .015 * Math.pow(Math.abs(z / zN), 3);
   const topAt = z => deck(z) - inset(endD(z), fx ? .045 : sr) * .9;   // blunt ends leave room for full-height lamps
-  const archAt = z => { for (const c of [fz, rz]) { const d = z - c; if (Math.abs(d) < ra) return r + Math.sqrt(ra * ra - d * d) * 1.0; } return g; };
-  const botAt = z => Math.max(archAt(z), g + inset(endD(z), .09));
+  const trike = has('trike');
+  const archAt = z => { for (const c of trike ? [rz] : [fz, rz]) { const d = z - c; if (Math.abs(d) < ra) return r + Math.sqrt(ra * ra - d * d) * 1.0; } return g; };
+  const botAt = z => Math.max(archAt(z), g + inset(endD(z), .09), trike ? g + (r * 1.45 - g) * sm(fz - .55, fz - .2, z) : 0);   // a three-wheeler's nose rides high over its one wheel
   // the ends lean in towards the top and tuck under at the bottom
   const warp = (z, y) => { const up = clamp((y - .55) / .5, 0, 1), dn = clamp((.45 - y) / .3, 0, 1); return z - st.rn * (up * up + dn * dn * .7) * sm(zN - .7, zN, z) + st.rt * (up * up + dn * dn * .8) * (1 - sm(zT, zT + .6, z)); };
   const sideX = (z, y) => {                            // how far out the bodywork is at this height
@@ -125,8 +130,8 @@ export function buildEstate(car, colour) {
     // flank from the sill (or arch) up over the rounded shoulder
     add(patch((u, v) => { const z = at(u), y0 = botAt(z), y1 = sideTop(z), y = lerp(y0, y1, v < .7 ? v / .7 * .8 : .8 + (v - .7) / .3 * .2); return [s * sideX(z, y), y, warp(z, y)]; }, n, 20, mats.paint));
     // inside of the wheel arch, so you never see through the car
-    add(patch((u, v) => { const z = at(u), y = botAt(z), x = lerp(sideX(z, y), half - .34, v); return [s * Math.max(0, x), y, warp(z, y)]; }, n, 1, mats.trim));
-    add(patch((u, v) => { const z = at(u), y = lerp(g + .02, botAt(z), v); return [s * Math.max(0, Math.min(half - .34, sideX(z, y) - .02)), y, warp(z, y)]; }, n, 1, mats.trim));
+    add(patch((u, v) => { const z = at(u), y = botAt(z), x = lerp(sideX(z, y), has('trike') && Math.abs(z - fz) < ra + .05 ? .015 : half - .34, v); return [s * Math.max(0, x), y, warp(z, y)]; }, n, 1, mats.trim));
+    add(patch((u, v) => { const z = at(u), y = lerp(g + .02, botAt(z), v); return [s * Math.max(0, Math.min(has('trike') && Math.abs(z - fz) < ra + .05 ? .015 : half - .34, sideX(z, y) - .02)), y, warp(z, y)]; }, n, 1, mats.trim));
   }
   add(patch((u, v) => { const z = at(u); return [lerp(-1, 1, v) * Math.min(half - .34, halfAt(z) - .06), g + .02, warp(z, g)]; }, n, 2, mats.trim));
   // bonnet, scuttle and boot lip; inside the cabin the top is open with a ledge round it
@@ -162,22 +167,26 @@ export function buildEstate(car, colour) {
 
   // ---- the glasshouse ----
   const roofF = H - st.crown - (has('rails') ? .07 : .02), roofR = roofF - (has('dome') ? .07 : has('wedgeroof') ? .09 : styleName === 'box' ? .01 : .045);
-  const roofAt = z => lerp(roofF, roofR, clamp((zA - z) / (zA - zD), 0, 1)) + (has('step') && z < zA - 1.0 ? .09 * sm(zA - 1.0, zA - 1.3, z) : 0);
+  const arch = num('arch', 0);                        // domed roofs (Beetle and friends)
+  const roofAt = z => (arch ? H - st.crown - .02 - arch * (((zA - z) / (zA - zD) - .42) / .58) ** 2 : lerp(roofF, roofR, clamp((zA - z) / (zA - zD), 0, 1))) + (has('step') && z < zA - 1.0 ? .09 * sm(zA - 1.0, zA - 1.3, z) : 0);
   const beltY = z => topAt(z) + .012;
   const baseX = z => edgeX(z) - ((fx && fx.inset) || .025), topX = z => baseX(z) - st.tumble;
   const wallX = (z, v) => lerp(baseX(z), topX(z), Math.pow(v, 1.12)) + .03 * Math.sin(v * Math.PI) * (styleName === 'box' ? .2 : 1);
   // a line across the side window from the waist (zb) to the roof (zr)
   const S = (s, p, v, out = 0) => { const z = lerp(p[0], p[1], v), y = lerp(beltY(p[0]), roofAt(p[1]), v); return [s * (wallX(z, v) + out), y, z]; };
-  const zB = zCowl - 1.12, zC = zB - (has('twodoor') ? .0 : .98);
+  const zB = zCowl - num('door', 1.12);
+  const zC = has('twodoor') ? zB : Math.max(zB - .98, zTb + (has('thickd') ? .46 : has('thind') ? .15 : .27) + .2);
   const lean = (zA - zCowl), leanD = (zD - zTb);
   const cols = [['frame', [zCowl, zA], [zCowl - .11, zA - .075]], ['glass', [zCowl - .11, zA - .075], [zB + .04, zB - .02]], ['pillar', [zB + .04, zB - .02], [zB - .05, zB - .09]]];
   const dBelt = zTb + (has('thickd') ? .46 : has('thind') ? .15 : .27), dRoof = dBelt + leanD * .92 + (has('kick') ? .16 : 0);
   if (has('twodoor')) cols.push(['glass', [zB - .05, zB - .09], [dBelt, dRoof]]);
   else cols.push(['glass', [zB - .05, zB - .09], [zC + .04, zC]], ['pillar', [zC + .04, zC], [zC - .05, zC - .08]], ['glass', [zC - .05, zC - .08], [dBelt, dRoof]]);
   cols.push(['rear', [dBelt, dRoof], [zTb, zD]]);
+  const paneAt = (s, p, q, u, v, out = 0) => { const a = S(s, p, v, out), b = S(s, q, v, out), c = [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)];
+    if (arch) c[1] += v * (roofAt(lerp(p[1], q[1], u)) - lerp(roofAt(p[1]), roofAt(q[1]), u)); return c; };
   const V0 = .075, V1 = has('van') ? .9 : .875;
   for (const s of [-1, 1]) for (const [kind, p, q] of cols) {
-    const strip = (v0, v1, mat, out = 0) => add(patch((u, v) => { const vv = lerp(v0, v1, v), a = S(s, p, vv, out), b = S(s, q, vv, out); return [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)]; }, 6, 8, mat));
+    const strip = (v0, v1, mat, out = 0) => add(patch((u, v) => { return paneAt(s, p, q, u, lerp(v0, v1, v), out); }, 10, 8, mat));
     const panel = has('van') && kind === 'glass' && p[0] < zB ? 'frame' : kind;
     strip(0, V0, mats.paint); strip(V1, 1, mats.paint);
     strip(V0, V1, panel === 'glass' ? mats.glass : panel === 'pillar' ? mats.trim : mats.paint);
@@ -185,7 +194,7 @@ export function buildEstate(car, colour) {
       const surround = has('chrome') || has('chromewin') ? mats.chrome : mats.trim, o = .008;
       const pts = [];
       for (let i = 0; i <= 6; i++) pts.push(S(s, p, lerp(V0, V1, i / 6), o));
-      for (let i = 1; i < 6; i++) { const a = S(s, p, V1, o), b = S(s, q, V1, o); pts.push([lerp(a[0], b[0], i / 6), lerp(a[1], b[1], i / 6), lerp(a[2], b[2], i / 6)]); }
+      for (let i = 1; i < 6; i++) pts.push(paneAt(s, p, q, i / 6, V1, o));
       for (let i = 6; i >= 0; i--) pts.push(S(s, q, lerp(V0, V1, i / 6), o));
       for (let i = 5; i > 0; i--) { const a = S(s, p, V0, o), b = S(s, q, V0, o); pts.push([lerp(a[0], b[0], i / 6), lerp(a[1], b[1], i / 6), lerp(a[2], b[2], i / 6)]); }
       add(line(pts, has('chrome') ? .017 : .013, surround, true));
@@ -203,7 +212,7 @@ export function buildEstate(car, colour) {
   screen(zCowl, zA, .09, .055, .9, .91);
   screen(zTb, zD, (has('flatback') || fx && fx.flat) ? -.02 : -.07, .2, .86, .87);
   // roof, with drip rails
-  add(patch((u, v) => { const z = lerp(zD, zA, u), t = lerp(-1, 1, v), bow = z > (zA + zD) / 2 ? .09 * sm(zA - .5, zA, z) : -.07 * (1 - sm(zD, zD + .5, z)); return [t * topX(z), roofAt(z) + st.crown * (1 - t * t), z + bow * (1 - t * t)]; }, 28, 18, mats.paint));
+  add(patch((u, v) => { const z = lerp(zD, zA, u), t = lerp(-1, 1, v), bow = z > (zA + zD) / 2 ? .09 * sm(zA - .5, zA, z) : -.07 * (1 - sm(zD, zD + .5, z)); return [t * topX(z), roofAt(z) + st.crown * (1 - t * t), z + bow * (1 - t * t)]; }, 28, 18, has('whiteroof') ? new THREE.MeshPhysicalMaterial({ color: 0xf2f1ec, roughness: .25, clearcoat: 1, side: THREE.DoubleSide }) : mats.paint));
   if (styleName === 'box' || has('gutter')) for (const s of [-1, 1]) add(line([0, .2, .5, .8, 1].map(k => { const z = lerp(zA, zD, k); return [s * (topX(z) + .014), roofAt(z), z]; }), .014, has('chrome') || has('chromewin') ? mats.chrome : mats.trim));
   if (has('step')) add(patch((u, v) => { const t = lerp(-1, 1, u), z = zA - 1.15; return [t * topX(z) * .96, roofF + v * .09 * (1 - t * t * .3), z]; }, 10, 2, mats.glass));
 
@@ -212,9 +221,10 @@ export function buildEstate(car, colour) {
   add(boxAt(cabinW * 2, .04, zCowl - zTb - .1, mats.inside, 0, floor, (zCowl + zTb) / 2));
   add(boxAt(cabinW * 1.9, .16, .3, mats.trim, 0, hc - .08, zCowl - .2));
   const steer = new THREE.Mesh(new THREE.TorusGeometry(.17, .024, 8, 24), mats.trim); steer.position.set(.36, hc + .03, zCowl - .42); steer.rotation.x = -.45; add(steer);
-  const seat = (x, z, wide) => { add(boxAt(wide, .13, .46, mats.inside, x, floor + .14, z)); const back = boxAt(wide, .52, .13, mats.inside, x, floor + .43, z - .26); back.rotation.x = -.16; add(back); add(boxAt(Math.min(.24, wide), .16, .09, mats.inside, x, floor + .76, z - .32)); };
+  const tall = Math.min(1, (roofR - floor - .1) / .86);   // low roofs get lower seats
+  const seat = (x, z, wide) => { add(boxAt(wide, .13, .46, mats.inside, x, floor + .14, z)); const back = boxAt(wide, .52 * tall, .13, mats.inside, x, floor + .17 + .26 * tall, z - .26); back.rotation.x = -.16; add(back); add(boxAt(Math.min(.24, wide), .16, .09, mats.inside, x, floor + .2 + .56 * tall, z - .32)); };
   if (has('van')) { seat(.4, zB + .25, .5); seat(-.4, zB + .25, .5); add(boxAt(cabinW * 2, 1.0, .05, mats.trim, 0, floor + .5, zB - .15)); }
-  else { seat(.37, zB + .28, .48); seat(-.37, zB + .28, .48); seat(0, zC + .25, cabinW * 1.7); }
+  else { const sx = Math.min(.37, half * .45), sw = Math.min(.48, half * .56); seat(sx, zB + .28, sw); seat(-sx, zB + .28, sw); seat(0, zC + .25, Math.min(cabinW * 1.7, half * 1.45)); }
 
   // ---- shut lines, handles, mouldings ----
   const onSide = (s, z, y, out = .004) => [s * (sideX(z, y) + out), y, warp(z, y)];
@@ -240,7 +250,7 @@ export function buildEstate(car, colour) {
       const m = fx && fx.two ? new THREE.MeshStandardMaterial({ color: fx.two, metalness: .6, roughness: .4, side: THREE.DoubleSide }) : has('silverclad') ? mats.disc : mats.trim;
       add(patch((u, v) => { const z = at(u), y0 = botAt(z), y = lerp(y0, Math.max(y0 + .09, g + .27), v); return onSide(s, z, y, .012); }, n, 4, m));
     }
-    for (const c of [fz, rz]) add(line(Array.from({ length: 17 }, (_, i) => { const a = i / 16 * Math.PI, z = c + Math.cos(a) * (ra + .012), y = r + Math.sin(a) * (ra + .012); return onSide(s, z, Math.max(g, y), .004); }), has('clad') || has('flare') && has('trimarch') ? .045 : has('chrome') ? .016 : .014, has('clad') || has('trimarch') ? mats.trim : has('chrome') ? mats.chrome : mats.paint));
+    for (const c of trike ? [rz] : [fz, rz]) add(line(Array.from({ length: 17 }, (_, i) => { const a = i / 16 * Math.PI, z = c + Math.cos(a) * (ra + .012), y = r + Math.sin(a) * (ra + .012); return onSide(s, z, Math.max(g, y), .004); }), has('clad') || has('flare') && has('trimarch') ? .045 : has('chrome') ? .016 : .014, has('clad') || has('trimarch') ? mats.trim : has('chrome') ? mats.chrome : mats.paint));
     // door mirror
     const mz = zCowl - .12, mx = edgeX(mz) + .11;
     add(boxAt(.14, .035, .05, mats.trim, s * (mx - .08), hc + .05, mz));
@@ -384,9 +394,13 @@ export function buildEstate(car, colour) {
   for (const x of pipes) { const [, , z] = onEnd(-1, x, .3, 0); const pipe = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, .2, 14, 1, true).rotateX(Math.PI / 2), mats.chrome); pipe.position.set(x, .25, z - .02); add(pipe); const hole = new THREE.Mesh(new THREE.CircleGeometry(.038, 14), mats.trim); hole.position.set(x, .25, z - .1); hole.rotation.y = Math.PI; add(hole); }
   const [ax, ay] = [-half * .35, zTb]; add(line([[ax, roofR + st.crown, zD + .35], [ax, roofR + st.crown + .22, zD + .2]], .007, mats.trim));
 
+  if (has('fenders')) for (const s of [-1, 1]) for (const [c, fwd] of [[fz, 1], [rz, 0]]) add(patch((u, v) => { const a = u * Math.PI, lift = fwd ? 1 : .94; return [s * (half - .14 + .29 * v), r + Math.sin(a) * (ra + .07 - .045 * v * v) * lift, c + Math.cos(a) * (ra + (fwd ? .14 : .08))]; }, 20, 5, num('fenders', 0) ? mats.trim : mats.paint));
+  if (has('pods')) for (const s of [-1, 1]) { const y = hn + .12, z = zN - .34, x = s * (half - .1); const bowl = new THREE.Mesh(new THREE.SphereGeometry(.11, 18, 12), mats.chrome); bowl.position.set(x, y, z); bowl.scale.z = .8; add(bowl); const lens = new THREE.Mesh(new THREE.CircleGeometry(.085, 20), mats.head); lens.position.set(x, y, z + .092); add(lens); add(boxAt(.04, .2, .04, mats.trim, x, y - .13, z - .02)); }
+  if (has('eyes')) for (const s of [-1, 1]) { const z = zCowl + .05, y = deck(z) + .045; const pod = new THREE.Mesh(new THREE.SphereGeometry(.1, 18, 12), mats.head); pod.position.set(s * (half - .28), y, z); pod.scale.set(1.25, .65, .7); add(pod); add(line([[0, y - .035, z + .09], [s * (half - .5), y - .035, z + .085], [s * (half - .1), y - .045, z]], .016, mats.trim)); }
   chassis.add(body);
   for (const s of [1, -1]) for (const [z, front] of [[fz, true], [rz, false]]) {
-    const w = wheel(mats, r, .22, wheels_); w.pivot.position.set(s * (half - .15), r, z); w.front = front; root.add(w.pivot); wheels.push(w);
+    if ((front && has('trike') || !front && has('rtrike')) && s < 0) continue;
+    const w = wheel(mats, r, .22, wheels_); w.pivot.position.set(front && has('trike') || !front && has('rtrike') ? 0 : s * (half - .15), r, z); w.front = front; root.add(w.pivot); wheels.push(w);
   }
   root.add(chassis);
   const spec = { type: 'estate', len: L, wid: W, h: H, wb, r, hood: { y: (hn + hc) / 2 + .03, z0: zCowl + .05, z1: zN - .12 } };
