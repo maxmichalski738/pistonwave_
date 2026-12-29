@@ -1,7 +1,7 @@
 // PISTONWAVE 3D race. Loaded when someone presses a race button. Today's brief picks the course (see world.js),
 // and the other cars are ghosts: other players' picks, topped up with computer picks until enough are in.
 import * as THREE from '/vendor/three.module.js';
-import { makeCar, nationColour } from './cars3d.js';
+import { makeCar, nationColour } from './expedition/cars3d.js';
 import { choreograph } from './drive.js';
 import { createSound, engineFor } from './sound.js';
 import { makeCourse, legsFor, sideways, N } from './world.js';

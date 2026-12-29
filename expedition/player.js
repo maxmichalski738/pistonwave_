@@ -21,11 +21,14 @@ export async function who(sb) {
   return name ? { id: user.id, name, invite: data?.invite, account: !!user.email } : null;
 }
 
+let limited = false;
+export const busy = () => limited;   // the database allows only so many new players an hour from one connection
+
 export async function join(sb) {
   let me = await who(sb);
   if (!me) {
     const { error } = await sb.auth.signInAnonymously();
-    if (error) { console.warn(error); return null; }
+    if (error) { console.warn(error); limited = error.status === 429; return null; }
     me = await who(sb);
   }
   if (me) await sb.from('profiles').upsert({ id: me.id, username: me.name }, { onConflict: 'id' });

@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PISTONWAVE — A Daily Drive</title>
+<title>Pistonwave: a free daily car game</title>
+<link rel="canonical" href="https://pistonwave.com/">
 <meta name="description" content="A free daily car game. Read the brief, pick your car, vote for the best, and take a cheap one on an expedition.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" sizes="48x48">
@@ -968,7 +969,6 @@ body.has-bar.bar-mini .toast.show { bottom: 64px; }
 #accountModal .link-btn { display:block; width:100%; }
 </style>
   <script src="/vendor/supabase.js"></script>
-  <script src="car-art.js"></script>
 </head>
 <body>
 
@@ -1250,7 +1250,7 @@ body.has-bar.bar-mini .toast.show { bottom: 64px; }
 <div class="modal-bg" id="loginModal">
   <div class="modal">
     <h2>BANG IT IN</h2>
-    <p>Pick a username and password. We don't need your email — we don't even want it. First time? We'll just spin up the account on the spot.</p>
+    <p>Pick a username and password. We don't need your email, and we don't even want it. First time? We'll just spin up the account on the spot.</p>
     <form class="modal-form" id="loginForm">
       <input type="text" name="username" placeholder="Username (letters and numbers)" required maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false">
       <input type="password" name="password" id="loginPassword" placeholder="Password (6+ characters)" required minlength="6" autocomplete="current-password">
@@ -2358,12 +2358,9 @@ const DUPES = new Set();
 { const seen = new Set(); CARS.forEach(c => { const k = (c.year + c.make + c.model).toLowerCase(); seen.has(k) ? DUPES.add(c.id) : seen.add(k); }); }
 
 // ============ CAR PICTURES ============
-// 3D renders by body type, painted in national racing colours. Falls back to the outlines if car-art.js is missing.
-const PAINTED = ['IT', 'UK', 'DE', 'FR', 'JP', 'US', 'SE'];
+// The picture itself is filled in by carpics.js as each card appears.
 function carPic(c) {
-  const key = c.body + '_' + (PAINTED.includes(c.country) ? (c.country === 'UK' ? 'GB' : c.country) : 'XX');
-  const src = window.CAR_ART && window.CAR_ART[key];
-  return src ? `<img class="car-art" data-car="${c.id}" src="${src}" alt="">` : (SILHOUETTES[c.body] || SILHOUETTES.coupe);
+  return `<img class="car-art" data-car="${c.id}" alt="${c.year} ${c.make} ${c.model}" width="480" height="240">`;
 }
 
 // swap in a picture of the actual car, drawn from its 3D model, as each card comes into view
@@ -2391,7 +2388,7 @@ async function needPlayer() {
   await playerReady;
   if (!openToAll) { openLogin(); return false; }
   const me = await player.join(sb);
-  if (!me) { showToast('COULD NOT CONNECT - TRY AGAIN', 3000); return false; }
+  if (!me) { showToast(player.busy() ? 'TOO MANY NEW PLAYERS ON THIS CONNECTION. TRY MOBILE DATA, OR AGAIN LATER.' : 'COULD NOT CONNECT. CHECK YOUR SIGNAL AND TRY AGAIN.', 6000); return false; }
   currentUser = me.name.toUpperCase();
   currentUserId = me.id;
   applyUserChip();
@@ -2568,9 +2565,9 @@ function renderSelected() {
     ${alreadySubmitted && c.id === myCarId ? '' : '<button class="btn-race" id="raceBtn" type="button">TEST RACE FIRST</button>'}
     ${(() => {
       const gs = garageSlots.indexOf(c.id);
-      if (gs >= 0) return `<button class="btn-garage-add in-garage" disabled>✓ IN GARAGE — SLOT ${gs+1}</button>`;
+      if (gs >= 0) return `<button class="btn-garage-add in-garage" disabled>✓ IN GARAGE: SLOT ${gs+1}</button>`;
       if (garageSlots.filter(x=>x!==null).length < 3) return `<button class="btn-garage-add" id="garageQuickAdd">+ ADD TO GARAGE</button>`;
-      return `<button class="btn-garage-add full" id="garageQuickAdd">GARAGE FULL — SWAP IN GARAGE TAB</button>`;
+      return `<button class="btn-garage-add full" id="garageQuickAdd">GARAGE FULL. SWAP IN GARAGE TAB</button>`;
     })()}
   `;
   document.getElementById('raceBtn')?.addEventListener('click', () => startRace(c));
@@ -2608,6 +2605,7 @@ function raceRivals(mine) {
 }
 let raceModule = null;
 async function startRace(c, next) {
+  if (!document.createElement('canvas').getContext('webgl2')) { showToast('THIS DEVICE OR BROWSER CANNOT SHOW 3D, SO THE RACE WILL NOT RUN. YOU CAN STILL PICK AND VOTE.', 7000); return; }
   const btn = document.getElementById('raceBtn');
   if (btn) { btn.disabled = true; btn.textContent = 'LOADING 3D...'; }
   try {
@@ -2787,7 +2785,7 @@ function showShareCard(car) {
     : '';
   const carName = car.year + ' ' + car.make.toUpperCase() + ' ' + car.model.toUpperCase();
   const text = [
-    '🏎️  PISTONWAVE #' + num,
+    'PISTONWAVE #' + num,
     'Budget: ' + budget + constraints,
     'My pick: ' + carName,
     'pistonwave.com'
@@ -2874,7 +2872,7 @@ function renderSubmissions() {
       selectedId = null;
       myCarId = null;
       if (TODAY) localStorage.removeItem('pw_raced_' + TODAY.id);
-      showToast('PICK DELETED — CHOOSE AGAIN');
+      showToast('PICK DELETED. CHOOSE AGAIN');
       await loadSubmissions();
       await loadUserState();
       renderSubmissions();
@@ -3129,7 +3127,7 @@ async function saveToGarage(slot, carId) {
   await loadGarage();
   renderGaragePicker();
   renderGarageSelected();
-  showToast('PARKED IN SLOT ' + (slot + 1) + ' — TAP ANY USERNAME ON SUBMISSIONS TO VIEW THEIR GARAGE', 6000);
+  showToast('PARKED IN SLOT ' + (slot + 1) + '. TAP ANY USERNAME ON SUBMISSIONS TO VIEW THEIR GARAGE', 6000);
 }
 
 async function removeFromGarage(slot) {
@@ -3438,7 +3436,7 @@ function gcToggleCar(carId) {
   } else if (gcTrio.length < 3) {
     gcTrio.push(carId);
   } else {
-    showToast('TRIO FULL — REMOVE A CAR FIRST');
+    showToast('TRIO FULL. REMOVE A CAR FIRST');
     return;
   }
   renderGcTrio();
@@ -3543,7 +3541,7 @@ function renderGcPicker() {
             showToast(c.drivetrain + ' DRIVETRAIN NOT ALLOWED FOR THIS CHALLENGE', 3000);
           } else {
             const remaining = (gcChallenge?.max_price || 0) - gcTrioTotal();
-            showToast('TOO EXPENSIVE — ' + fmt(c.price) + ' · ONLY ' + fmt(remaining) + ' REMAINING', 3500);
+            showToast('TOO EXPENSIVE: ' + fmt(c.price) + ' · ONLY ' + fmt(remaining) + ' REMAINING', 3500);
           }
           return;
         }
@@ -3657,7 +3655,7 @@ async function showProfile(username) {
   if (streakEl) {
     const isOwn = currentUser && username.toLowerCase() === currentUser.toLowerCase();
     const days = getStreak();
-    streakEl.textContent = isOwn && days > 0 ? `🔥 ${days} DAY STREAK` : '';
+    streakEl.textContent = isOwn && days > 0 ? `${days} DAY STREAK` : '';
     streakEl.style.display = isOwn && days > 0 ? 'block' : 'none';
   }
   let { data: profile } = await sb.from('profiles').select('id').eq('username', username.toLowerCase()).single();
@@ -3772,7 +3770,7 @@ document.addEventListener('click', async e => {
   if (error) { showToast('ERROR: ' + error.message); return; }
   gcUserSubId = null;
   gcTrio = [];
-  showToast('TRIO DELETED — PICK AGAIN');
+  showToast('TRIO DELETED. PICK AGAIN');
   renderGcTrio();
   renderGcPicker();
   renderGcSubmitBtn();
@@ -3875,7 +3873,7 @@ document.addEventListener('DOMContentLoaded', function() {
 <!-- Share card modal -->
 <div class="share-card-modal" id="shareCardModal">
   <div class="share-card-inner">
-    <div class="share-card-title">🏎️ SHARE YOUR PICK</div>
+    <div class="share-card-title">SHARE YOUR PICK</div>
     <div class="share-card-text" id="shareCardText"></div>
     <div class="share-card-btns">
       <button class="share-copy-btn" id="shareCopyBtn">COPY TO CLIPBOARD</button>
@@ -3887,5 +3885,7 @@ document.addEventListener('DOMContentLoaded', function() {
 // today's expedition by name in the pointer above the car picker
 import('/expedition/expeditions.js').then(m => { const d = m.today(); if (d?.title) document.getElementById('expPromoText').textContent = `Today: ${d.title}. Can your cheap car make it?`; }).catch(() => {});
 </script>
+<noscript><p style="padding:24px;color:#fff">Pistonwave needs JavaScript switched on to work.</p></noscript>
+<script src="/site.js" defer></script>
 </body>
 </html>

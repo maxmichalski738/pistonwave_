@@ -103,7 +103,7 @@ let leaving = false;
 $('#go').onclick = async () => {
   if (leaving) return;                          // a second tap while we're still fetching your mates
   leaving = true; const go = $('#go'); go.disabled = true; go.textContent = 'Setting off…';
-  try { await store?.ensure?.(); } catch (e) { console.warn(e); }   // first go: get a nickname, no sign-up
+  try { if (store?.open && !(await store.ensure())) alert('Could not connect, so this run will not be saved. Check your signal, or try again later.'); } catch (e) { console.warn(e); }   // first go: get a nickname, no sign-up
   try {
     const had = await store?.today(EXP);
     if (had) { go.textContent = had.rescuedBy ? `Done today: ${had.rescuedBy} got you out` : had.stranded_at ? 'Done today: still stranded' : `Done today: ${clock(+had.hours)}`; return; }
