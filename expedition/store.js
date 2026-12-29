@@ -1,5 +1,6 @@
 // Saving. Two versions of the same thing: this browser only, or real accounts on Supabase.
 import { ONLINE, SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import * as player from './player.js';
 
 function localStore() {
   let memory = { runs: [] };
@@ -28,15 +29,20 @@ export async function onlineStore(client) {
     const { data } = await sb.from('profiles').select('username').eq('id', user.id).maybeSingle();
     return me = { id: user.id, name: data?.username || user.email.split('@')[0] };
   };
-  await profile((await sb.auth.getSession()).data.session?.user);
+  const open = await player.openToAll(sb);
+  if (open) me = await player.who(sb);
+  else await profile((await sb.auth.getSession()).data.session?.user);
   const friendIds = async () => {
     const { data } = await sb.from('exp_friends').select('user_id, friend_id');
     const out = new Set((data || []).filter(r => r.user_id === me.id).map(r => r.friend_id));
     return (data || []).filter(r => r.friend_id === me.id && out.has(r.user_id)).map(r => r.user_id);
   };
   return {
-    online: true,
+    online: true, open, client: sb,
     async user() { return me; },
+    async ensure() { if (open && !me) me = await player.join(sb); return me; },
+    async refresh() { me = await player.who(sb); return me; },
+    async accept(token) { await this.ensure(); return me ? (await sb.rpc('pw_accept', { token })).data : null; },
     async signIn(name, password) {                 // same usernames as the main site
       const email = `${name.trim().toLowerCase()}@pistonwave.com`;
       let { data, error } = await sb.auth.signInWithPassword({ email, password });

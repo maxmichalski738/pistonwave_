@@ -965,6 +965,7 @@ body.has-bar.bar-mini .toast.show { bottom: 64px; }
 .exp-promo span { flex: 1; min-width: 200px; }
 .exp-promo em { color: var(--cyan); font-style: normal; font-weight: 700; }
 .exp-promo:hover, .exp-promo:focus-visible { background: var(--bg-mid); }
+#accountModal .link-btn { display:block; width:100%; }
 </style>
   <script src="/vendor/supabase.js"></script>
   <script src="car-art.js"></script>
@@ -1244,7 +1245,7 @@ body.has-bar.bar-mini .toast.show { bottom: 64px; }
     <button type="button" id="doneBack">BACK TO THE SITE</button>
   </div>
 </div>
-<footer>PISTONWAVE :: A DAILY CAR CHALLENGE :: VOTING + GARAGES IN BETA :: <a href="sounds/CREDITS.md" style="color:inherit">SOUND CREDITS</a><br><a href="/privacy" style="color:inherit">PRIVACY</a> :: <a href="/terms" style="color:inherit">TERMS</a> :: <a href="mailto:contact.pistonwave@gmail.com" style="color:inherit">CONTACT</a><br>PISTONWAVE LTD :: REGISTERED IN ENGLAND AND WALES :: COMPANY NO. 17188632</footer>
+<footer>PISTONWAVE :: A DAILY CAR CHALLENGE :: VOTING + GARAGES IN BETA :: <a href="sounds/CREDITS.md" style="color:inherit">SOUND CREDITS</a><br><a href="/privacy" style="color:inherit">PRIVACY</a> :: <a href="/terms" style="color:inherit">TERMS</a> :: <a href="mailto:contact.pistonwave@gmail.com" style="color:inherit">CONTACT</a><br>RUN BY MAX MICHALSKI :: PLAYING MEANS YOU ARE 13 OR OVER AND AGREE TO THE TERMS</footer>
 
 <div class="modal-bg" id="loginModal">
   <div class="modal">
@@ -1268,6 +1269,7 @@ body.has-bar.bar-mini .toast.show { bottom: 64px; }
   <div class="modal">
     <h2 id="accountName">YOUR ACCOUNT</h2>
     <p id="accountMsg">Signed in on this device.</p>
+    <div class="modal-form" id="codeBox"></div>
     <div class="modal-form">
       <button type="button" class="btn-submit" id="logoutBtn">LOG OUT</button>
       <button type="button" class="link-btn" id="deleteBtn">DELETE MY ACCOUNT</button>
@@ -2380,6 +2382,23 @@ const cleanName = u => String(u || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 20
 let selectedId = null;
 let currentUser = null;
 let currentUserId = null;
+let openToAll = false;     // no sign-up needed (switched on in the database)
+let player = null;
+const playerReady = import('/expedition/player.js').then(async m => { player = m; openToAll = !!sb && await m.openToAll(sb); applyUserChip(); }).catch(e => console.warn('player', e));
+// true once there is someone to save things against
+async function needPlayer() {
+  if (currentUser) return true;
+  await playerReady;
+  if (!openToAll) { openLogin(); return false; }
+  const me = await player.join(sb);
+  if (!me) { showToast('COULD NOT CONNECT - TRY AGAIN', 3000); return false; }
+  currentUser = me.name.toUpperCase();
+  currentUserId = me.id;
+  applyUserChip();
+  showToast('YOU ARE ' + currentUser, 3000);
+  await loadUserState();
+  return true;
+}
 let submissions = [];
 let userVotes = new Set();
 let userSubmissionId = null;
@@ -2626,7 +2645,12 @@ let myCarId = null;
 const isOffline = () => !document.getElementById('offlineBanner').hidden;
 async function lockInAndRace() {
   if (userSubmissionId) return raceStep();
-  if (!currentUser) return openLogin(lockInAndRace);
+  if (!currentUser) {
+    await playerReady;
+    if (!openToAll) return openLogin(lockInAndRace);
+    if (!await needPlayer()) return;
+    if (userSubmissionId) return raceStep();
+  }
   const btn = document.getElementById('submitPick');
   if (btn) { btn.disabled = true; btn.textContent = 'LOCKING IN...'; }
   if (await submitPick()) raceStep(); else renderSelected();
@@ -2821,7 +2845,7 @@ function renderSubmissions() {
 
   grid.querySelectorAll('.vote-btn[data-sub]').forEach(btn => {
     btn.addEventListener('click', async () => {
-      if (!currentUser) { openLogin(); return; }
+      if (!await needPlayer()) return;
       const subId = btn.dataset.sub;
       if (userVotes.has(subId)) {
         const { error } = await sb.from('votes').delete().match({ submission_id: subId, user_id: currentUserId });
@@ -2922,6 +2946,7 @@ function showToast(msg, duration) {
 function applyUserChip() {
   const btn = document.getElementById('loginBtn');
   const btnM = document.getElementById('loginBtnMobile');
+  if (!currentUser && openToAll) { btn.textContent = 'You'; if (btnM) btnM.textContent = 'You'; }
   if (currentUser) {
     btn.textContent = currentUser;
     btn.classList.remove('nav-cta');
@@ -2931,12 +2956,16 @@ function applyUserChip() {
 }
 
 document.getElementById('loginBtn').addEventListener('click', () => {
-  if (currentUser) openAccount(); else openLogin();
+  if (currentUser || openToAll) openAccount(); else openLogin();
 });
 function openAccount() {
-  document.getElementById('accountName').textContent = currentUser;
-  document.getElementById('accountMsg').textContent = 'Signed in on this device.';
-  const del = document.getElementById('deleteBtn'); del.textContent = 'DELETE MY ACCOUNT'; del.dataset.sure = '';
+  document.getElementById('accountName').textContent = currentUser || 'NO SIGN-UP NEEDED';
+  document.getElementById('accountMsg').textContent = !openToAll ? 'Signed in on this device.' : currentUser ? 'That is your name here. Saved on this device.' : 'Just play. You get a nickname the first time you save something.';
+  const del = document.getElementById('deleteBtn'); del.textContent = openToAll ? 'DELETE MY DATA' : 'DELETE MY ACCOUNT'; del.dataset.sure = '';
+  del.hidden = !currentUser;
+  // logging out only makes sense for an old password account
+  sb.auth.getSession().then(({ data }) => { document.getElementById('logoutBtn').hidden = openToAll && !data.session?.user?.email; });
+  if (openToAll) player.codeBox(sb, document.getElementById('codeBox'), () => location.reload());
   document.getElementById('accountModal').classList.add('show');
 }
 async function leave() {
@@ -2951,7 +2980,7 @@ document.getElementById('deleteBtn').addEventListener('click', async e => {
   const del = e.target, msg = document.getElementById('accountMsg');
   if (!del.dataset.sure) {                                  // two presses, so nobody does it by accident
     del.dataset.sure = '1'; del.textContent = 'PRESS AGAIN TO DELETE FOR GOOD';
-    msg.textContent = 'This removes your account, picks, votes, garage and expedition runs. It cannot be undone.';
+    msg.textContent = 'This removes your picks, votes, garage and expedition runs for good. It cannot be undone.';
     return;
   }
   del.disabled = true;
@@ -3091,7 +3120,7 @@ function renderGarage() {
 }
 
 async function saveToGarage(slot, carId) {
-  if (!currentUser) { openLogin(); return; }
+  if (!await needPlayer()) return;
   const { error } = await sb.from('garages').upsert(
     { user_id: currentUserId, car_id: carId, slot: slot + 1 },
     { onConflict: 'user_id,slot' }
@@ -3527,7 +3556,7 @@ function renderGcPicker() {
 // ============ GC SUBMIT ════════════════════════════════════════════════
 document.addEventListener('click', async e => {
   if (e.target.id !== 'gcSubmitBtn' || e.target.disabled) return;
-  if (!currentUser) { openLogin(); return; }
+  if (!await needPlayer()) return;
   if (!gcChallenge || gcTrio.length !== 3) return;
   const total = gcTrioTotal();
   if (total > gcChallenge.max_price) { showToast('OVER BUDGET'); return; }
@@ -3587,7 +3616,7 @@ function renderGcSubmissions() {
 
   container.querySelectorAll('.gc-vote-btn[data-gcsub]').forEach(btn => {
     btn.addEventListener('click', async () => {
-      if (!currentUser) { openLogin(); return; }
+      if (!await needPlayer()) return;
       const subId = btn.dataset.gcsub;
       if (gcVotes.has(subId)) {
         await sb.from('garage_votes').delete().match({ submission_id: subId, user_id: currentUserId });
@@ -3700,12 +3729,16 @@ async function init() {
       if (error) throw error;
       const { data: { session } } = await sb.auth.getSession();
       if (session?.user) {
-        currentUserId = session.user.id;
-        currentUser = session.user.email.split('@')[0].toUpperCase();
-        applyUserChip();
-        await sb.from('profiles').upsert({ id: currentUserId, username: currentUser.toLowerCase() }, { onConflict: 'id' });
+        let name = session.user.email?.split('@')[0];
+        if (!name) { await playerReady; name = (await player?.who(sb))?.name; }
+        if (name) {
+          currentUserId = session.user.id;
+          currentUser = name.toUpperCase();
+          applyUserChip();
+          await sb.from('profiles').upsert({ id: currentUserId, username: currentUser.toLowerCase() }, { onConflict: 'id' });
+        }
       }
-      if (new URLSearchParams(location.search).get('account') === '1') { if (currentUser) openAccount(); else openLogin(openAccount); }
+      if (new URLSearchParams(location.search).get('account') === '1') { await playerReady; if (currentUser || openToAll) openAccount(); else openLogin(openAccount); }
       await Promise.all([loadSubmissions(), loadGcSubmissions()]);
       await Promise.all([loadUserState(), loadGarage(), loadGcUserState()]);
     })(), 8000);
@@ -3757,6 +3790,7 @@ function updateStreak() {
   s.days = (s.last === yesterday) ? s.days + 1 : 1;
   s.last = today;
   localStorage.setItem('pw_streak', JSON.stringify(s));
+  player?.syncCode(sb);
 }
 function getStreak() {
   const s = JSON.parse(localStorage.getItem('pw_streak') || '{"days":0,"last":""}');

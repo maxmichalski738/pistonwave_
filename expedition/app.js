@@ -6,6 +6,7 @@ import { createDiorama } from './diorama.js';
 import { simulate, ratings, clock, AT, CALLS, STAMPS, setExpedition } from './sim.js';
 import { today } from './expeditions.js';
 import { openStore } from './store.js';
+import { codeBox } from './player.js';
 
 const CARS = BASE_CARS.concat(EXTRA_CARS);
 // today's expedition (the preview can peek ahead: #day=1 is tomorrow)
@@ -102,6 +103,7 @@ let leaving = false;
 $('#go').onclick = async () => {
   if (leaving) return;                          // a second tap while we're still fetching your mates
   leaving = true; const go = $('#go'); go.disabled = true; go.textContent = 'Setting off…';
+  try { await store?.ensure?.(); } catch (e) { console.warn(e); }   // first go: get a nickname, no sign-up
   try {
     const had = await store?.today(EXP);
     if (had) { go.textContent = had.rescuedBy ? `Done today: ${had.rescuedBy} got you out` : had.stranded_at ? 'Done today: still stranded' : `Done today: ${clock(+had.hours)}`; return; }
@@ -331,6 +333,17 @@ async function renderAccount() {
   const user = await store.user(), friends = user ? await store.friends() : [];
   const el = $('#account');
   if (!store.online) { el.innerHTML = '<p class="note">In this preview everything is saved in this browser only. Accounts and mates are built, and switch on once the game is on your website with the database set up.</p>'; return; }
+  if (store.open) {
+    el.innerHTML = `<p>${user ? `You're playing as <b>${esc(user.name)}</b>.` : 'No sign-up. You get a nickname when you first set off.'}</p><button class="blue" id="invite">Invite a mate</button><p class="note">Mates: ${friends.length ? friends.map(esc).join(', ') : 'none yet. Send one your link.'}</p><p class="note" id="msg"></p><div id="codes"></div><p class="note"><a href="/?account=1">Delete my data</a></p>`;
+    $('#invite').onclick = async () => {
+      const me = await store.ensure(); if (!me?.invite) { $('#msg').textContent = 'Could not connect. Try again in a moment.'; return; }
+      const url = `${location.origin}/expedition/?mate=${me.invite}`;
+      try { if (navigator.share) await navigator.share({ text: 'Join my convoy on Pistonwave', url }); else { await navigator.clipboard.writeText(url); $('#msg').textContent = 'Link copied. Send it to a mate.'; } }
+      catch { $('#msg').textContent = url; }
+    };
+    codeBox(store.client, $('#codes'), () => location.reload());
+    return;
+  }
   el.innerHTML = user
     ? `<p>Signed in as <b>${esc(user.name)}</b>.</p><form class="row" id="addmate"><input class="grow" name="mate" placeholder="Mate's username" required><button>Add mate</button></form><p class="note">Mates: ${friends.length ? friends.map(esc).join(', ') : 'none yet. You both have to add each other.'}</p><p class="note" id="msg"></p><button id="out">Sign out</button><p class="note"><a href="/?account=1">Delete my account</a></p>`
     : `<form id="signin" class="row"><input class="grow" name="u" placeholder="Username" autocomplete="username" required><input class="grow" name="p" type="password" placeholder="Password" autocomplete="current-password" minlength="6" required><button class="blue">Sign in or join</button></form><p class="note" id="msg">Same username and password as Pistonwave. No email needed, so a forgotten password can't be reset.</p><p class="note">Joining means you are 13 or over and agree to the <a href="/terms">Terms</a>. <a href="/privacy">What we keep</a>.</p>`;
@@ -379,4 +392,15 @@ if (!window.__manual) (function loop(now) {
 })(last);
 
 hydrate(byId);
-openStore().then(async s => { store = s; await renderCollection(); await renderAccount(); await layout(); });
+openStore().then(async s => {
+  store = s;
+  const token = new URLSearchParams(location.search).get('mate');
+  if (token && store.open) {
+    history.replaceState(null, '', location.pathname);
+    if (confirm('Add the person who sent you this link as a mate? You will be able to see each other\'s runs.')) {
+      const name = await store.accept(token);
+      alert(name ? `You and ${name} are now mates.` : 'That invite link did not work.');
+    }
+  }
+  await renderCollection(); await renderAccount(); await layout();
+});
