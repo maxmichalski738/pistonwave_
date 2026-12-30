@@ -150,6 +150,7 @@ export function scenery({ scene, theme, height, near, samples, free, riverX, noR
       const u = rnd(), p = c.getPointAt(u), t = c.getTangentAt(u), side = rnd() > .5 ? 1 : -1, hw = halfWidth(k, u), onRoad = rnd() < .12, lat = side * (onRoad ? rnd() * hw : hw + (rnd() - .38) * (.3 + rnd() * 1.3)), x = p.x - t.z * lat, z = p.z + t.x * lat;
       if (!noRiver && Math.abs(x - riverX(z)) < 3.4) continue;
       if (near(x, z)[0] < Math.abs(lat) - .6) continue;                       // never into the other road
+      if (!onRoad && near(x, z)[0] < hw - .1) continue;                  // nor verge gravel out on a junction's tarmac
       const y = Math.abs(lat) < hw + .1 ? yAt(k, u) + bumps[k].bump(u, lat) + .02 : Math.max(height(x, z), yAt(k, u) - (Math.abs(lat) - hw) * .35);
       const s = (.018 + rnd() * rnd() * .05 + (rnd() < .025 ? .06 : 0)) * (onRoad ? .55 : 1);
       grits[i % 3].push({ x, y: y + s * .3, z, rx: rnd() * 3, rz: rnd() * 3, sx: s * (1 + rnd() * .5), sy: s * .75, sz: s, colour: hue(GRIT[rnd() * GRIT.length | 0]) });

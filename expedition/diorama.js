@@ -173,7 +173,7 @@ export function createDiorama(canvas, theme) {
   // roads
   const roadRnd = rnd;
   const lakeAll = curves.lake.getSpacedPoints(900);
-  roadMesh(scene, 'ridge', curves.ridge, yAt, bumps.ridge.bump, () => true, roadRnd, undefined, (x, z) => ridgeS.length && lakeAll.some(q => { const d = (q.x - x) ** 2 + (q.z - z) ** 2; return d < 3.2 && !ridgeS.some(r => (r.x - q.x) ** 2 + (r.z - q.z) ** 2 < 1.2); }));
+  roadMesh(scene, 'ridge', curves.ridge, yAt, bumps.ridge.bump, () => true, roadRnd, undefined, (x, z) => ridgeS.length && lakeAll.some(q => { const d = (q.x - x) ** 2 + (q.z - z) ** 2; return d < 6.2 && !ridgeS.some(r => (r.x - q.x) ** 2 + (r.z - q.z) ** 2 < 1.2); }));
   roadMesh(scene, 'lake', curves.lake, yAt, bumps.lake.bump, p => { let best = 1e9; for (let i = 0; i < ridgeS.length; i += 2) { const q = ridgeS[i]; best = Math.min(best, (q.x - p.x) ** 2 + (q.z - p.z) ** 2); } return best > 1.2; }, roadRnd, p => ridgeS.some(q => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 30));
   // the stones the wheels actually ride over, and loose ones along the verges
   const rockGeo = new THREE.IcosahedronGeometry(1, 1); { const p = rockGeo.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + Math.sin(p.getX(i) * 7) * Math.cos(p.getZ(i) * 5 + p.getY(i) * 9) * .22; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } rockGeo.computeVertexNormals(); }

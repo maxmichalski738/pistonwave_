@@ -98,7 +98,7 @@ function toyRoadMaterial(look, rnd) {
         float shoulder = smoothstep(0.06, -0.06, cover);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.19,0.115,0.058) * (0.55 + en(vRw.xz*11.0)*0.6 + en(vRw.xz*47.0)*0.45), shoulder);
         if (-vEdge.x + ragged*1.3 > 0.95) discard;
-        ${kind === 'tarmac' ? 'if (vEdge.z > 0.5 && shoulder < 0.5) diffuseColor.rgb = texture2D(map, vec2(0.37, vMapUv.y)).rgb;' : ''}
+        ${kind === 'tarmac' ? 'if (vEdge.z > 0.5 && shoulder >= 0.5) discard; if (vEdge.z > 0.5) diffuseColor.rgb = texture2D(map, vec2(0.37, vMapUv.y)).rgb;' : ''}
         float big = en(vRw.xz*0.45); diffuseColor.rgb *= 0.82 + 0.36*big;`);
   };
   if (look === 'plain') m.polygonOffsetFactor = -2.5;
