@@ -62,18 +62,18 @@ export function codeBox(sb, el, restored) {
     if (error) { $('[data-msg]').textContent = 'Could not save a code. Try again in a moment.'; return; }
     write(KEY, code);
     $('[data-code]').innerHTML = `<b style="user-select:all;font-size:1.15em">${code}</b><br>Keep it somewhere safe. It brings your garage, streak and picks back on any phone or computer. Anyone with it can use them, so don't post it.`;
-    try { await navigator.clipboard.writeText(code); $('[data-msg]').textContent = 'Copied.'; } catch {}
+    try { await navigator.clipboard.writeText(code); $('[data-msg]').textContent = 'The code is copied.'; } catch {}
   };
   $('[data-use]').onclick = async () => {
     const code = $('[data-in]').value.trim();
     if (!code) return;
-    if (!confirm('This replaces whatever is saved on this device with what is saved under the code. Carry on?')) return;
+    if (!confirm('This replaces whatever is saved on this device with what is saved under the code. Do you want to carry on?')) return;
     if (!await join(sb)) { $('[data-msg]').textContent = 'Could not connect. Try again in a moment.'; return; }
     const { data, error } = await sb.rpc('pw_restore', { code });
     if (error || !data) { $('[data-msg]').textContent = 'That code was not recognised.'; return; }
     write(KEY, code.toUpperCase());
     if (data.streak) write(STREAK, JSON.stringify(data.streak));
-    $('[data-msg]').textContent = 'Welcome back.';
+    $('[data-msg]').textContent = 'Welcome back to your save.';
     restored();
   };
 }

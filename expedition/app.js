@@ -109,7 +109,7 @@ $('#go').onclick = async () => {
     if (had) { go.textContent = had.rescuedBy ? `Done today: ${had.rescuedBy} got you out` : had.stranded_at ? 'Done today: still stranded' : `Done today: ${clock(+had.hours)}`; return; }
     // fetch first: the drive must not exist until there is a car on the table to move
     others = await company().catch(e => { console.warn(e); return []; });
-  } catch (e) { console.warn(e); go.disabled = false; go.textContent = 'No connection. Try again'; return; }
+  } catch (e) { console.warn(e); go.disabled = false; go.textContent = 'There is no connection, so try again'; return; }
   finally { leaving = false; }
   go.disabled = false; go.textContent = 'Set off';
   run = { car: pick.car, route: pick.route, kit: pick.kit, calls: {}, i: 0, hold: 2, ev: null, done: false, rescued: [] };
@@ -118,7 +118,7 @@ $('#go').onclick = async () => {
   me = model.spawn(run.car, nationColour(run.car), 'YOU', DAY.cargo); Object.assign(me, { curve: model.curves[run.route], route: run.route }); model.place(me);
   show('drive'); meter(100);
   $('#track').innerHTML = '<i></i>' + ['ford', 'climb', 'forest'].map(k => `<s style="left:${AT[run.route][k] * 100}%" title="${k}"></s>`).join('');
-  caption(`${run.car.make} ${run.car.model}, engine on. Good luck.`);
+  caption(`${run.car.make} ${run.car.model}, engine on and ready to go.`);
 };
 
 function ask(which) {
@@ -134,7 +134,7 @@ $('#call').onclick = e => {
   run.story = storyNow();                    // earlier events come out exactly the same
   $('#call').hidden = true; $('#controls').hidden = false;
   run.hold = 1.6; run.ev = null;
-  caption({ ...Object.fromEntries(SET.options.map(o => [o[0], o[3]])), push: 'Headlights on. Here goes.', camp: 'Seats down, windows up. Something snuffles about all night.' }[b.dataset.v]);
+  caption({ ...Object.fromEntries(SET.options.map(o => [o[0], o[3]])), push: 'The headlights are on and off you go.', camp: 'Seats down, windows up. Something snuffles about all night.' }[b.dataset.v]);
   if (b.dataset.v === 'camp') run.hold = 3;
 };
 
@@ -223,7 +223,7 @@ function finish() {
 // ---------- the card ----------
 const STRANDED = SET.stranded;
 const headline = () => { const s = run.story; return run.helped ? 'Got there, with help' : s.verdict; };
-const resultLine = () => { const s = run.story; return run.helped ? `Reached ${DAY.goal} in ${clock(run.hours)}, with a tow from ${run.helped}.` : s.stranded ? `Stranded ${STRANDED[s.stranded]}.` : `Reached ${DAY.goal} in ${clock(s.hours)}.`; };
+const resultLine = () => { const s = run.story; return run.helped ? `Reached ${DAY.goal} in ${clock(run.hours)}, with a tow from ${run.helped}.` : s.stranded ? `You are stranded ${STRANDED[s.stranded]}.` : `Reached ${DAY.goal} in ${clock(s.hours)}.`; };
 const earned = () => STAMPS.filter(([, , test]) => test(run.helped ? { stranded: null, hours: run.hours, cond: run.story.cond } : run.story)).map(s => s[0]);
 
 async function drawCard(shot) {
@@ -299,12 +299,12 @@ function towing(dt) {
   const h = t.help, len = h.curve.getLength();
   if (t.stage === 'coming') {
     const u = Math.min(me.u - .04, h.u + dt * .08); model.place(h, (u - h.u) * len, h.u = u);
-    if (u >= me.u - .041) { t.stage = 'hitch'; t.wait = 2; model.fx.recover(me); caption('Rope on. Gently does it.'); }
+    if (u >= me.u - .041) { t.stage = 'hitch'; t.wait = 2; model.fx.recover(me); caption('The rope is on, so gently does it.'); }
   } else if (t.stage === 'hitch') { if ((t.wait -= dt) <= 0) { t.stage = 'pull'; h.u = me.u + .045; model.place(h); } }
   else {
     const u = Math.min(1, h.u + dt * .06), m = (u - h.u) * len; h.u = u; model.place(h, m); me.u = Math.min(.955, h.u - .045); model.place(me, m);
     model.tie(me.holder.position, h.holder.position);
-    if (u >= 1) { if (t.name === SET.helper[0]) store.rescue(EXP, null, t.name); t.stage = 'done'; run.helped = t.name; run.hours = run.story.hours + t.cost; model.rope.visible = false; meter(run.story.cond); run.after = 1.4; caption(`At ${DAY.goal}. It counts.`); }
+    if (u >= 1) { if (t.name === SET.helper[0]) store.rescue(EXP, null, t.name); t.stage = 'done'; run.helped = t.name; run.hours = run.story.hours + t.cost; model.rope.visible = false; meter(run.story.cond); run.after = 1.4; caption(`You made it to ${DAY.goal}, and it counts.`); }
     return;
   }
   if (t.stage !== 'coming') model.tie(me.holder.position, h.holder.position);
@@ -326,7 +326,7 @@ $('#skip').onclick = () => {                 // jumps to the next thing that nee
 // ---------- shelf of past runs, and accounts ----------
 async function renderCollection() {
   const runs = await store.myRuns(), stamps = new Set(runs.flatMap(r => r.stamps || []));
-  $('#collection').innerHTML = runs.length ? runs.slice(-12).reverse().map(r => { const c = byId(r.car_id); return c ? `<figure><img data-car="${c.id}" alt=""><b>${esc(c.model)}</b><br>${esc(r.verdict)}</figure>` : ''; }).join('') : '<p class="note">Empty. Finish a run and the car goes here.</p>';
+  $('#collection').innerHTML = runs.length ? runs.slice(-12).reverse().map(r => { const c = byId(r.car_id); return c ? `<figure><img data-car="${c.id}" alt=""><b>${esc(c.model)}</b><br>${esc(r.verdict)}</figure>` : ''; }).join('') : '<p class="note">Finish a run and your car will appear here.</p>';
   $('#stamps').textContent = `Stamps: ${STAMPS.map(([id, label]) => `${stamps.has(id) ? '✔' : '○'} ${label}`).join('   ')}`;
 }
 async function renderAccount() {
@@ -338,7 +338,7 @@ async function renderAccount() {
     $('#invite').onclick = async () => {
       const me = await store.ensure(); if (!me?.invite) { $('#msg').textContent = 'Could not connect. Try again in a moment.'; return; }
       const url = `${location.origin}/expedition/?mate=${me.invite}`;
-      try { if (navigator.share) await navigator.share({ text: 'Join my convoy on Pistonwave', url }); else { await navigator.clipboard.writeText(url); $('#msg').textContent = 'Link copied. Send it to a mate.'; } }
+      try { if (navigator.share) await navigator.share({ text: 'Join my convoy on Pistonwave', url }); else { await navigator.clipboard.writeText(url); $('#msg').textContent = 'The link is copied, so send it to a mate.'; } }
       catch { $('#msg').textContent = url; }
     };
     codeBox(store.client, $('#codes'), () => location.reload());
@@ -348,7 +348,7 @@ async function renderAccount() {
     ? `<p>Signed in as <b>${esc(user.name)}</b>.</p><form class="row" id="addmate"><input class="grow" name="mate" placeholder="Mate's username" required><button>Add mate</button></form><p class="note">Mates: ${friends.length ? friends.map(esc).join(', ') : 'none yet. You both have to add each other.'}</p><p class="note" id="msg"></p><button id="out">Sign out</button><p class="note"><a href="/?account=1">Delete my account</a></p>`
     : `<form id="signin" class="row"><input class="grow" name="u" placeholder="Username" autocomplete="username" required><input class="grow" name="p" type="password" placeholder="Password" autocomplete="current-password" minlength="6" required><button class="blue">Sign in or join</button></form><p class="note" id="msg">Same username and password as Pistonwave. No email needed, so a forgotten password can't be reset.</p><p class="note">Joining means you are 13 or over and agree to the <a href="/terms">Terms</a>. <a href="/privacy">What we keep</a>.</p>`;
   $('#signin')?.addEventListener('submit', async e => { e.preventDefault(); const f = new FormData(e.target), err = await store.signIn(f.get('u'), f.get('p')); if (err) $('#msg').textContent = err; else { await renderAccount(); layout(); } });
-  $('#addmate')?.addEventListener('submit', async e => { e.preventDefault(); const err = await store.addFriend(new FormData(e.target).get('mate')); if (err) $('#msg').textContent = err; else { await renderAccount(); $('#msg').textContent = 'Added.'; layout(); } });
+  $('#addmate')?.addEventListener('submit', async e => { e.preventDefault(); const err = await store.addFriend(new FormData(e.target).get('mate')); if (err) $('#msg').textContent = err; else { await renderAccount(); $('#msg').textContent = 'They are on your list.'; layout(); } });
   $('#out')?.addEventListener('click', async () => { await store.signOut(); renderAccount(); layout(); });
 }
 

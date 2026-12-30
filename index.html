@@ -967,6 +967,7 @@ body.has-bar.bar-mini .toast.show { bottom: 64px; }
 .exp-promo em { color: var(--cyan); font-style: normal; font-weight: 700; }
 .exp-promo:hover, .exp-promo:focus-visible { background: var(--bg-mid); }
 #accountModal .link-btn { display:block; width:100%; }
+.cars-grid .car-card, .submissions-grid .sub-card, .gc-sub-card { content-visibility:auto; contain-intrinsic-size:auto 260px; }
 </style>
   <script src="/vendor/supabase.js"></script>
 </head>
@@ -1054,8 +1055,7 @@ body.has-bar.bar-mini .toast.show { bottom: 64px; }
         </div>
         <div class="results-count" id="resultsCount"></div>
         <div id="carsGrid" class="cars-grid"></div>
-        <button id="showMoreBtn" class="show-more-btn" style="display:none;">SHOW MORE CARS ▼</button>
-      </section>
+              </section>
 
       <aside class="selected-panel empty" id="selectedPanel"></aside>
     </div>
@@ -1086,7 +1086,7 @@ body.has-bar.bar-mini .toast.show { bottom: 64px; }
   <section id="tab-garage" class="tab-section">
     <div class="hero garage-hero">
       <div class="hero-tag">▶ YOUR GARAGE</div>
-      <h1 class="hero-title">3 CARS. YOUR RULES.</h1>
+      <h1 class="hero-title">PICK THREE CARS AND MAKE THEM COUNT.</h1>
       <p class="hero-body">Pick three cars that define you.</p>
     </div>
 
@@ -1135,11 +1135,10 @@ body.has-bar.bar-mini .toast.show { bottom: 64px; }
           </select>
         </div>
         <div class="cars-grid" id="garageCarsGrid"></div>
-        <button class="show-more-btn" id="garageLoadMore" style="display:none;">LOAD MORE CARS ▼</button>
-      </section>
+              </section>
       <aside class="selected-panel empty" id="garageSelectedPanel">
         <div class="selected-empty-icon">[ ◇ ]</div>
-        <p style="margin-top:12px;font-family:VT323,monospace;font-size:22px;letter-spacing:2px;">SELECT A CAR<br>TO ADD TO<br>YOUR GARAGE.</p>
+        <p style="margin-top:12px;font-family:VT323,monospace;font-size:22px;letter-spacing:2px;">SELECT A CAR<br>TO ADD TO<br>THE GARAGE OF YOUR DREAMS.</p>
       </aside>
     </div>
   </section>
@@ -1191,10 +1190,14 @@ body.has-bar.bar-mini .toast.show { bottom: 64px; }
         <option value="hp-desc">Power ↓</option>
         <option value="year-desc">Year ↓</option>
       </select>
+      <label class="toggle">
+        <input type="checkbox" id="gcHideIneligible" checked>
+        Only cars that fit the brief
+      </label>
     </div>
+    <div class="results-count" id="gcResultsCount"></div>
     <div class="cars-grid" id="gcCarsGrid"></div>
-    <button class="show-more-btn" id="gcLoadMore" style="display:none;">SHOW MORE CARS ▼</button>
-
+    
   </section>
 
   <!-- TRIO VOTES TAB -->
@@ -1250,7 +1253,7 @@ body.has-bar.bar-mini .toast.show { bottom: 64px; }
 <div class="modal-bg" id="loginModal">
   <div class="modal">
     <h2>BANG IT IN</h2>
-    <p>Pick a username and password. We don't need your email, and we don't even want it. First time? We'll just spin up the account on the spot.</p>
+    <p>Pick a username and password. We don't need your email, and we don't even want it. Is this your first visit? We'll just spin up the account on the spot.</p>
     <form class="modal-form" id="loginForm">
       <input type="text" name="username" placeholder="Username (letters and numbers)" required maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false">
       <input type="password" name="password" id="loginPassword" placeholder="Password (6+ characters)" required minlength="6" autocomplete="current-password">
@@ -2450,6 +2453,7 @@ function switchTab(tab) {
   if (tab === 'fame') renderFame();
   if (tab === 'garage') { renderGaragePicker(); renderGarageSelected(); }
   if (tab === 'gc') { renderGcPicker(); renderGcTrio(); renderGcSubmissions(); }
+  if (tab === 'submissions' || tab === 'gcv') refreshLists();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -2492,10 +2496,9 @@ function renderCars() {
   }
 
   document.getElementById('resultsCount').textContent =
-    `${list.length} CARS · ${list.filter(isEligible).length} ELIGIBLE · SHOWING ${Math.min(list.length, visibleCount)}`;
+    `${list.length} CARS · ${list.filter(isEligible).length} ELIGIBLE`;
 
-  const visible = list.slice(0, visibleCount);
-  grid.innerHTML = visible.map(c => {
+  grid.innerHTML = list.map(c => {
     const elig = isEligible(c);
     return `<div class="car-card ${elig ? '' : 'ineligible'} ${selectedId === c.id ? 'selected' : ''}" data-id="${c.id}">
       <div class="car-silhouette">${carPic(c)}</div>
@@ -2507,8 +2510,6 @@ function renderCars() {
       </div>
     </div>`;
   }).join('') || '<p style="color:rgba(255,255,255,0.5);grid-column:1/-1;text-align:center;padding:40px;font-family:VT323,monospace;font-size:22px;letter-spacing:2px;">NO CARS MATCH. CHECK YOUR FILTERS.</p>';
-
-  document.getElementById('showMoreBtn').style.display = list.length > visibleCount ? 'block' : 'none';
 
   grid.querySelectorAll('.car-card').forEach(el => {
     el.addEventListener('click', () => {
@@ -2524,11 +2525,6 @@ function renderCars() {
     });
   });
 }
-
-document.getElementById('showMoreBtn').addEventListener('click', () => {
-  visibleCount += 24;
-  renderCars();
-});
 
 // ============ SELECTED PANEL ============
 function renderSelected() {
@@ -2567,7 +2563,7 @@ function renderSelected() {
       const gs = garageSlots.indexOf(c.id);
       if (gs >= 0) return `<button class="btn-garage-add in-garage" disabled>✓ IN GARAGE: SLOT ${gs+1}</button>`;
       if (garageSlots.filter(x=>x!==null).length < 3) return `<button class="btn-garage-add" id="garageQuickAdd">+ ADD TO GARAGE</button>`;
-      return `<button class="btn-garage-add full" id="garageQuickAdd">GARAGE FULL. SWAP IN GARAGE TAB</button>`;
+      return `<button class="btn-garage-add full" id="garageQuickAdd">YOUR GARAGE IS FULL, SO SWAP A CAR IN THE GARAGE TAB</button>`;
     })()}
   `;
   document.getElementById('raceBtn')?.addEventListener('click', () => startRace(c));
@@ -2692,8 +2688,8 @@ function barState(done) {
   }
   if (stage === 'race') return go('RACE MY CAR', raceStep, 'The ' + name(mine) + ' is locked in. The ghost rivals are waiting.');
   if (stage === 'vote') {
-    if (done.vote && done.trio) return go('BACK TO TODAY', () => switchTab('today'), 'Vote counted. Trio is already in.', true);
-    if (done.vote) return go('NEXT: TRIO', toTrio, 'Vote counted. Next: build a 3-car garage.');
+    if (done.vote && done.trio) return go('BACK TO TODAY', () => switchTab('today'), 'Your vote is counted and your trio is already in.', true);
+    if (done.vote) return go('NEXT: TRIO', toTrio, 'Your vote is counted, so now build a 3-car garage.');
     if (!otherPicks().length) return go('NEXT: TRIO', () => { localStorage.setItem(dayKey('voted'), '1'); toTrio(); }, 'Nobody else has picked yet, so nothing to vote on.');
     if (tab === 'submissions') return go('SKIP TO TRIO', toTrio, 'Press VOTE on the pick you like best.', true);
     return go('NEXT: VOTE', toVote, 'See what everyone else chose and back one.');
@@ -2708,8 +2704,8 @@ function barState(done) {
     if (firstOpen) return go('BACK TO ' + firstOpen[1].toUpperCase(), () => switchTab(firstOpen[2]), 'Trio is in. You skipped a stage.');
   }
   stage = 'end';
-  return mine ? go('SHARE MY PICK', () => showShareCard(mine), 'All four done. New brief tomorrow.')
-              : go('BACK TO TODAY', () => switchTab('today'), 'All done. New brief tomorrow.');
+  return mine ? go('SHARE MY PICK', () => showShareCard(mine), 'All four are done, and a new brief arrives tomorrow.')
+              : go('BACK TO TODAY', () => switchTab('today'), 'You have finished for today, and a new brief arrives tomorrow.');
 }
 function renderSteps() {
   const bar = document.getElementById('pathBar');
@@ -2753,7 +2749,7 @@ function showDone() {
   const tick = () => {
     const left = Math.max(0, new Date(TODAY.closes_at) - Date.now() + 1000);
     const h = Math.floor(left / 3600000), m = Math.floor(left / 60000) % 60;
-    document.getElementById('doneClock').textContent = left > 1000 ? h + 'H ' + String(m).padStart(2, '0') + 'M' : 'NOW. REFRESH THE PAGE';
+    document.getElementById('doneClock').textContent = left > 1000 ? h + 'H ' + String(m).padStart(2, '0') + 'M' : 'NOW, SO REFRESH THE PAGE';
   };
   tick(); doneTimer = setInterval(tick, 15000);
   document.getElementById('doneScreen').hidden = false;
@@ -2795,7 +2791,7 @@ function showShareCard(car) {
   const btn = document.getElementById('shareCopyBtn'), label = navigator.share ? 'SHARE' : 'COPY TO CLIPBOARD';
   btn.textContent = label;
   const say = word => { btn.textContent = word; setTimeout(() => { btn.textContent = label; }, 2000); };
-  const copy = () => navigator.clipboard.writeText(text).then(() => say('COPIED!'), () => say('COULD NOT COPY'));
+  const copy = () => navigator.clipboard.writeText(text).then(() => say('COPIED TO YOUR CLIPBOARD'), () => say('COULD NOT COPY'));
   btn.onclick = () => navigator.share ? navigator.share({ text }).catch(e => { if (e.name !== 'AbortError') copy(); }) : copy();
   document.getElementById('shareCloseBtn').onclick = () => {
     document.getElementById('shareCardModal').classList.remove('show');
@@ -2872,7 +2868,7 @@ function renderSubmissions() {
       selectedId = null;
       myCarId = null;
       if (TODAY) localStorage.removeItem('pw_raced_' + TODAY.id);
-      showToast('PICK DELETED. CHOOSE AGAIN');
+      showToast('YOUR PICK IS DELETED, SO CHOOSE AGAIN');
       await loadSubmissions();
       await loadUserState();
       renderSubmissions();
@@ -2958,7 +2954,7 @@ document.getElementById('loginBtn').addEventListener('click', () => {
 });
 function openAccount() {
   document.getElementById('accountName').textContent = currentUser || 'NO SIGN-UP NEEDED';
-  document.getElementById('accountMsg').textContent = !openToAll ? 'Signed in on this device.' : currentUser ? 'That is your name here. Saved on this device.' : 'Just play. You get a nickname the first time you save something.';
+  document.getElementById('accountMsg').textContent = !openToAll ? 'Signed in on this device.' : currentUser ? 'That is your name here. Saved on this device.' : 'There is nothing to set up, and you get a nickname the first time you save something.';
   const del = document.getElementById('deleteBtn'); del.textContent = openToAll ? 'DELETE MY DATA' : 'DELETE MY ACCOUNT'; del.dataset.sure = '';
   del.hidden = !currentUser;
   // logging out only makes sense for an old password account
@@ -3164,8 +3160,7 @@ function renderGaragePicker() {
   else if (sort === 'hp-desc') cars.sort((a,b) => b.hp - a.hp);
   else if (sort === 'year-desc') cars.sort((a,b) => b.year - a.year);
 
-  const visible = cars.slice(0, garageVisibleCount);
-  grid.innerHTML = visible.map(c => {
+  grid.innerHTML = cars.map(c => {
     const inGarage = garageSlots.includes(c.id);
     const isSelected = c.id === garageSelectedId;
     return `<div class="car-card ${isSelected ? 'selected' : ''} ${inGarage ? 'in-garage' : ''}" data-gid="${c.id}" style="position:relative;">
@@ -3177,9 +3172,6 @@ function renderGaragePicker() {
       ${inGarage ? '<div class="car-garage-badge">IN GARAGE</div>' : ''}
     </div>`;
   }).join('');
-
-  const lmBtn = document.getElementById('garageLoadMore');
-  if (lmBtn) lmBtn.style.display = cars.length > garageVisibleCount ? '' : 'none';
 
   grid.querySelectorAll('.car-card[data-gid]').forEach(el => {
     el.addEventListener('click', () => {
@@ -3200,7 +3192,7 @@ function renderGarageSelected() {
   if (garageSelectedId === null) {
     panel.className = 'selected-panel empty';
     panel.innerHTML = `<div class="selected-empty-icon">[ ◇ ]</div>
-      <p style="margin-top:12px;font-family:VT323,monospace;font-size:22px;letter-spacing:2px;">SELECT A CAR<br>TO ADD TO<br>YOUR GARAGE.</p>`;
+      <p style="margin-top:12px;font-family:VT323,monospace;font-size:22px;letter-spacing:2px;">SELECT A CAR<br>TO ADD TO<br>THE GARAGE OF YOUR DREAMS.</p>`;
     return;
   }
   const c = CARS.find(x => x.id === garageSelectedId);
@@ -3276,14 +3268,14 @@ const DAILY_TEMPLATES=[
   {title:'THE INHERITANCE',desc:"Your uncle left you this in his will. He would want you to enjoy it.",budgets:[25000,40000,65000,100000],bl:[]},
   {title:'WEEKEND WARRIOR',desc:"Five days of commuting for this one moment. Make it count.",budgets:[40000,60000,90000],bl:[]},
   {title:'GARAGE QUEEN',desc:"This one never sees rain. It just needs to look magnificent.",budgets:[200000,350000,500000],bl:[]},
-  {title:'THE IMPULSE BUY',desc:"You were just browsing AutoTrader. Whoops.",budgets:[5000,8000,12000],bl:[]},
+  {title:'THE IMPULSE BUY',desc:"You were just browsing AutoTrader. What an accident.",budgets:[5000,8000,12000],bl:[]},
   {title:'RETIREMENT REWARD',desc:"Forty years of work. You have earned this.",budgets:[80000,120000,180000],bl:[]},
-  {title:'PROJECT CAR',desc:"It is going in the garage. Wrench time. What are you fixing up?",budgets:[3000,5000,8000],bl:[]},
+  {title:'PROJECT CAR',desc:"It is going in the garage, where the spanners come out. What are you fixing up?",budgets:[3000,5000,8000],bl:[]},
   {title:'GRAND TOURER',desc:"You are driving to the south of France. Comfort and pace.",budgets:[60000,90000,150000],bl:[]},
-  {title:'MOTORSPORT MONDAY',desc:"Race-derived, road-legal. The line between track and street.",budgets:[100000,200000,350000],bl:['FWD']},
+  {title:'MOTORSPORT MONDAY',desc:"These are born from racing and still legal on the road. The line between track and street.",budgets:[100000,200000,350000],bl:['FWD']},
   {title:'THE GUMBALL RACER',desc:"No speed limits apply. You know what this is for.",budgets:[250000,400000,600000],bl:[]},
   {title:'SKINT SUNDAY',desc:"You checked the account. This is genuinely the budget.",budgets:[800,1200,1800],bl:[]},
-  {title:'THE DAILY DRIVER',desc:"You are driving this to work every single day. Choose wisely.",budgets:[8000,12000,18000,25000],bl:[]},
+  {title:'THE DAILY DRIVER',desc:"You are driving this to work every single day. Think carefully before you choose.",budgets:[8000,12000,18000,25000],bl:[]},
   {title:'AWD ONLY',desc:"Traction is the priority. Four wheels get the power.",budgets:[30000,50000,80000,150000],bl:['RWD','FWD']},
 ];
 function generateDailyChallenge(dateStr){
@@ -3335,12 +3327,17 @@ async function loadUserState() {
   if (myVotes) userVotes = new Set(myVotes.map(v => v.submission_id));
 }
 
-function subscribeRealtime() {
-  sb.channel('submissions').on('postgres_changes',
-    { event: '*', schema: 'public', table: 'submissions' },
-    async () => { await loadSubmissions(); renderSubmissions(); updateSubBadge(); }
-  ).subscribe();
+// No live connection (those are capped): the lists refresh when you look at them, at most every 15 seconds.
+let listsAt = 0;
+async function refreshLists() {
+  if (!sb || Date.now() - listsAt < 15000) return;
+  listsAt = Date.now();
+  try {
+    await Promise.all([loadSubmissions(), loadGcSubmissions()]);
+    renderSubmissions(); renderGcSubmissions(); updateSubBadge(); renderSteps();
+  } catch (e) { console.warn(e); }
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ['submissions', 'gcv'].includes(activeTab())) refreshLists(); });
 
 
 // ============ GARAGE CHALLENGE STATE ============
@@ -3354,10 +3351,10 @@ let gcVisibleCount = 24;
 // ============ GARAGE CHALLENGE LOADERS ============
 const TRIO_TEMPLATES=[
   {title:'THE ULTIMATE GARAGE',desc:"Three cars that cover everything. Daily, weekend, track day.",budgets:[200000,350000,500000],bl:[]},
-  {title:'THE COLLECTOR',desc:"Three cars that belong in a proper collection. Invest wisely.",budgets:[500000,750000,1000000],bl:[]},
-  {title:'THREE FOR THREE GRAND',desc:"Combined budget of three grand. Three cars. Good luck.",budgets:[3000,5000,8000],bl:[]},
+  {title:'THE COLLECTOR',desc:"Three cars that belong in a proper collection. Spend the money as if it were yours.",budgets:[500000,750000,1000000],bl:[]},
+  {title:'THREE FOR THREE GRAND',desc:"Combined budget of three grand. You get three cars and a lot of optimism.",budgets:[3000,5000,8000],bl:[]},
   {title:'THE JDM SHRINE',desc:"Build the ultimate Japanese icon garage in this budget.",budgets:[80000,120000,180000],bl:[]},
-  {title:'NO COMPROMISE',desc:"No restrictions. Pure perfection in three cars.",budgets:[1000000,1500000,2000000],bl:[]},
+  {title:'NO COMPROMISE',desc:"There are no restrictions, so aim for perfection in three cars.",budgets:[1000000,1500000,2000000],bl:[]},
   {title:'SUNDAY DRIVERS',desc:"Three cars built purely for joy. Never for commuting.",budgets:[120000,200000,300000],bl:['FWD']},
   {title:'TRACK, ROAD, COMFORT',desc:"One for the track, one for the drive, one for the long haul.",budgets:[150000,250000,400000],bl:[]},
   {title:'THE FAMILY FLEET',desc:"Three cars that serve a whole family. Compromise is key.",budgets:[40000,65000,90000],bl:[]},
@@ -3436,7 +3433,7 @@ function gcToggleCar(carId) {
   } else if (gcTrio.length < 3) {
     gcTrio.push(carId);
   } else {
-    showToast('TRIO FULL. REMOVE A CAR FIRST');
+    showToast('YOUR TRIO IS FULL, SO REMOVE A CAR FIRST');
     return;
   }
   renderGcTrio();
@@ -3513,9 +3510,12 @@ function renderGcPicker() {
   else if (sort==='price-desc') cars.sort((a,b)=>b.price-a.price);
   else if (sort==='hp-desc') cars.sort((a,b)=>b.hp-a.hp);
   else if (sort==='year-desc') cars.sort((a,b)=>b.year-a.year);
+  // a submitted trio is locked, so there is nothing left to filter for
+  if (document.getElementById('gcHideIneligible')?.checked && !gcUserSubId) cars = cars.filter(c => gcTrio.includes(c.id) || gcIsEligible(c));
+  const count = document.getElementById('gcResultsCount');
+  if (count) count.textContent = `${cars.length} CARS`;
 
-  const visible = cars.slice(0, gcVisibleCount);
-  grid.innerHTML = visible.map(c => {
+  grid.innerHTML = cars.map(c => {
     const inTrio = gcTrio.includes(c.id);
     const gcElig = gcIsEligible(c);
     return `<div class="car-card ${inTrio?'in-trio':''} ${gcElig?'':'ineligible'}" data-gcid="${c.id}" style="position:relative;">
@@ -3527,9 +3527,6 @@ function renderGcPicker() {
       ${inTrio?'<div class="car-trio-badge">IN TRIO</div>':''}
     </div>`;
   }).join('');
-
-  const lm = document.getElementById('gcLoadMore');
-  if (lm) lm.style.display = cars.length > gcVisibleCount ? '' : 'none';
 
   if (!gcUserSubId) {
     grid.querySelectorAll('.car-card[data-gcid]').forEach(el => {
@@ -3569,7 +3566,7 @@ document.addEventListener('click', async e => {
   renderGcSubmitBtn();
   await loadGcSubmissions();
   renderGcSubmissions();
-  showToast('TRIO SUBMITTED!');
+  showToast('YOUR TRIO IS SUBMITTED!');
   setTimeout(() => switchTab('gcv'), 150);
 });
 
@@ -3632,7 +3629,7 @@ function renderGcSubmissions() {
 }
 
 // ============ GC FILTERS ════════════════════════════════════════════════
-['gcSearch','gcFilterCountry','gcFilterDrivetrain','gcFilterBody','gcSort'].forEach(id => {
+['gcSearch','gcFilterCountry','gcFilterDrivetrain','gcFilterBody','gcSort','gcHideIneligible'].forEach(id => {
   const el = document.getElementById(id);
   if (!el) return;
   el.addEventListener('input', () => { gcVisibleCount=24; renderGcPicker(); });
@@ -3749,7 +3746,7 @@ async function init() {
     renderGcSubmissions();
     renderSubmissions();
     updateSubBadge();
-    subscribeRealtime();
+    listsAt = Date.now();
   } catch (e) {
     console.warn('Database unavailable', e);
     document.getElementById('offlineBanner').hidden = false;
@@ -3770,7 +3767,7 @@ document.addEventListener('click', async e => {
   if (error) { showToast('ERROR: ' + error.message); return; }
   gcUserSubId = null;
   gcTrio = [];
-  showToast('TRIO DELETED. PICK AGAIN');
+  showToast('YOUR TRIO IS DELETED, SO PICK AGAIN');
   renderGcTrio();
   renderGcPicker();
   renderGcSubmitBtn();

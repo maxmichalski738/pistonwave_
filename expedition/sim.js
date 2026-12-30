@@ -12,7 +12,7 @@ export const CALLS = {
   },
   dusk: {
     title: 'Ten miles of forest, and the light is going', text: 'The track ahead barely exists.',
-    options: [['push', 'Push on in the dark', 'Arrive tonight. Anything that breaks, breaks in the dark.'], ['camp', 'Sleep in the car', 'Costs 8 hours. Drive it in daylight and cool the engine.']]
+    options: [['push', 'Push on in the dark', 'You arrive tonight. Anything that breaks, breaks in the dark.'], ['camp', 'Sleep in the car', 'Costs 8 hours. Drive it in daylight and cool the engine.']]
   }
 };
 let E = null, seed = 'nile-001';

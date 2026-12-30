@@ -286,7 +286,7 @@ export function open({ mine, rivals, next, theme }) {
       board.dataset.now = html; board.innerHTML = html;
       board.querySelectorAll('span').forEach((el2, i) => { el2.textContent = standing[i].who; });
     }
-    $('.pwr-mid').textContent = clock < -3 ? '' : clock < 0 ? Math.ceil(-clock) : clock < .8 ? 'GO!' : '';
+    $('.pwr-mid').textContent = clock < -3 ? '' : clock < 0 ? Math.ceil(-clock) : clock < .8 ? 'GO GO GO!' : '';
     $('.pwr-speed span').textContent = Math.round(me.v * 2.237);
     $('.pwr-bar b').style.width = Math.min(100, me.d / course.length * 100) + '%';
     renderer.render(scene, camera);
