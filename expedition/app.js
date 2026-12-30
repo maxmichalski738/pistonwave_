@@ -100,13 +100,36 @@ function meter(v) { $('#pct').textContent = v + '%'; const i = $('#gauge i'); i.
 const storyNow = () => simulate(run.car, run.route, run.kit, run.calls);
 
 let leaving = false;
+// engine noise, from the same recordings as the main site
+let makeSound = null, engine = null, engineSpeed = 0, silent = false;
+import('/sound.js').then(m => { makeSound = m.createSound; }).catch(() => {});
+try { silent = localStorage.getItem('pw_mute') === '1'; } catch {}
+const soundButton = $('#sound'), soundLabel = () => { soundButton.textContent = silent ? 'Sound: off' : 'Sound: on'; };
+soundButton.onclick = () => { silent = !silent; try { localStorage.setItem('pw_mute', silent ? '1' : '0'); } catch {} engine?.mute(silent); soundLabel(); };
+soundLabel();
+document.addEventListener('visibilitychange', () => { if (document.hidden) window.__pwAudio?.suspend(); });
+function wakeAudio() {                          // browsers only allow sound that starts from a tap
+  try { const Ctx = window.AudioContext || window.webkitAudioContext; if (!window.__pwAudio) window.__pwAudio = new Ctx(); window.__pwAudio.resume(); } catch {}
+}
+function engineFrame(dt) {
+  if (!engine) return;
+  if (screen !== 'drive' || !run || run.done) { engine.stop(); engine = null; return; }
+  const before = engineSpeed, target = run.hold > 0 || run.asking ? 0 : (run.v || 0) / .054 * 28;
+  engineSpeed += (target - engineSpeed) * Math.min(1, dt * 3);
+  engine.update(dt, 1, [{ speed: engineSpeed, accel: (engineSpeed - before) / Math.max(dt, .001), distance: 9, side: 0 }], false);
+}
 $('#go').onclick = async () => {
+  wakeAudio();
   if (leaving) return;                          // a second tap while we're still fetching your mates
   leaving = true; const go = $('#go'); go.disabled = true; go.textContent = 'Setting off…';
   try { if (store?.open && !(await store.ensure())) alert('Could not connect, so this run will not be saved. Check your signal, or try again later.'); } catch (e) { console.warn(e); }   // first go: get a nickname, no sign-up
   try {
     const had = await store?.today(EXP);
-    if (had) { go.textContent = had.rescuedBy ? `Done today: ${had.rescuedBy} got you out` : had.stranded_at ? 'Done today: still stranded' : `Done today: ${clock(+had.hours)}`; return; }
+    if (had) {                                  // one saved drive a day, so send them on to the vote
+      localStorage.setItem('pw_drove_' + EXP, '1');
+      go.textContent = 'Already driven today. See the picks'; go.disabled = false; go.onclick = () => { location.href = '/?tab=submissions'; };
+      return;
+    }
     // fetch first: the drive must not exist until there is a car on the table to move
     others = await company().catch(e => { console.warn(e); return []; });
   } catch (e) { console.warn(e); go.disabled = false; go.textContent = 'There is no connection, so try again'; return; }
@@ -117,6 +140,7 @@ $('#go').onclick = async () => {
   model.clear(); mates = []; for (const m of others) addMate(m, spot(m));
   me = model.spawn(run.car, nationColour(run.car), 'YOU', DAY.cargo); Object.assign(me, { curve: model.curves[run.route], route: run.route }); model.place(me);
   show('drive'); meter(100);
+  engine?.stop(); engineSpeed = 0; engine = makeSound?.([run.car], [34]) || null;
   $('#track').innerHTML = '<i></i>' + ['ford', 'climb', 'forest'].map(k => `<s style="left:${AT[run.route][k] * 100}%" title="${k}"></s>`).join('');
   caption(`${run.car.make} ${run.car.model}, engine on and ready to go.`);
 };
@@ -267,7 +291,7 @@ function shareText() {
 async function seal() {
   const shot = model.portrait(me);
   show('result');
-  localStorage.setItem('pw_drove_' + EXP, '1'); localStorage.setItem('pw_result_' + EXP, resultLine());
+  localStorage.setItem('pw_drove_' + EXP, '1'); if (!localStorage.getItem('pw_result_' + EXP)) localStorage.setItem('pw_result_' + EXP, resultLine());
   $('#verdict').textContent = headline();
   await drawCard(shot);
   const rows = [`<li><b>You · ${esc(run.car.model)}</b><span>${resultLine()}</span></li>`].concat(others.map(m => `<li><b>${esc(m.name)} · ${esc(m.car.model)}</b><span>${run.rescued.includes(m.name) ? 'Rescued by you.' : m.stranded ? `Stuck ${STRANDED[m.stranded]}.` : `Arrived in ${clock(m.hours)}.`}</span></li>`));
@@ -363,6 +387,7 @@ function frame(dt) {
     $('#place').textContent = PLACE(me.u); const bar = $('#track i'); if (bar) bar.style.width = me.u * 100 + '%';
     if (run.after > 0 && (run.after -= dt) <= 0) { seal(); }
   }
+  engineFrame(dt);
   weather();
   // keep the car in the part of the screen the panels don't cover
   const phone = innerWidth <= 700;
@@ -394,6 +419,7 @@ if (!window.__manual) (function loop(now) {
 })(last);
 
 hydrate(byId);
+// arriving with today's pick from the front page: straight to route and boot
 const chosen = byId(+new URLSearchParams(location.search).get('car'));
 if (chosen && fits(chosen)) { pick.car = chosen; show('loadout'); $('#loadout .head small').textContent = full(chosen).toUpperCase(); }
 $('#start').textContent = chosen ? 'Drive my pick' : 'Choose your car first';
