@@ -42,6 +42,25 @@ export function createDiorama(canvas, theme) {
   const ratio = () => Math.min(window.devicePixelRatio || 1, STEPS[step], Math.sqrt(2.4e6 / Math.max(1, canvas.clientWidth * canvas.clientHeight)));
   renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
   const lens = tiltShift(renderer); let exposure = 1, moon = 0;
+  const TOY = !!window.__toy; let held = 1;
+  // die-cast paint needs something to reflect: a dark studio with a few big soft lamps
+  const studio = (() => { const room = new THREE.Scene(); room.background = new THREE.Color(0x3a4048);
+    for (const [x, y, z, w, h, k] of [[0, 30, 0, 34, 12, 5], [-28, 10, 14, 8, 30, 3], [30, 8, -8, 5, 24, 2.2], [0, 6, 34, 30, 4, 1.6]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k, k), side: THREE.DoubleSide })); p.position.set(x, y, z); p.lookAt(0, 0, 0); room.add(p); }
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(60, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x8a7a62, side: THREE.DoubleSide })); floor.position.y = -8; room.add(floor);
+    const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(room, .015).texture; pm.dispose(); return t; })();
+  function diecast(m) {
+    m.root.traverse(o => { if (!o.isMesh) return; for (const s of [].concat(o.material)) { if (!s.isMeshStandardMaterial) continue;
+      s.envMap = studio; s.flatShading = false;
+      if (s.clearcoat === 1) { s.roughness = .2; s.metalness = .55; s.envMapIntensity = 1.35; s.color.offsetHSL(0, .08, 0); }        // enamel
+      else if (s.metalness > .55) { s.roughness = .14; s.envMapIntensity = 1.9; }                                                  // chrome
+      else s.envMapIntensity = .8;
+      s.needsUpdate = true; } });
+    m.root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(m.root), size = box.getSize(new THREE.Vector3());
+    const base = new THREE.Mesh(new THREE.BoxGeometry(size.x * .78, .16, size.z * .9), new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: .45, envMap: studio }));
+    base.position.set(0, .36, (box.max.z + box.min.z) / 2); m.chassis.add(base);
+    for (const w of m.wheels) w.spin.scale.set(1.14, 1.05, 1.05);
+  }
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x2a1f17); scene.fog = new THREE.Fog(0x2a1f17, 300, 620);
   const camera = new THREE.PerspectiveCamera(32, 16 / 9, .5, 900);
   const heaven = makeSky(renderer, theme); scene.environment = heaven.env; heaven.dome.visible = false; scene.add(heaven.dome);
@@ -273,12 +292,12 @@ export function createDiorama(canvas, theme) {
   // ---------- cars ----------
   const cars = [];
   function spawn(car, colour, tag, load) {
-    const m = makeCar(car, colour); m.root.traverse(o => { o.castShadow = true; });
+    const m = makeCar(car, colour); m.root.traverse(o => { o.castShadow = true; }); if (TOY) diecast(m);
     const stuff = cargo(load); if (stuff) { const b = new THREE.Box3().setFromObject(m.root); stuff.position.set(0, b.max.y, (b.max.z + b.min.z) / 2 - .25); stuff.scale.setScalar(.9); m.root.add(stuff); }
     const holder = new THREE.Group(); holder.add(m.root); holder.scale.setScalar(.9); scene.add(holder);
     { const under = contact(2.9, 5.6); under.position.y = .05; holder.add(under); }
     let label = null;
-    if (tag) { const c = document.createElement('canvas'); c.width = 256; c.height = 80; const g = c.getContext('2d'); g.fillStyle = tag === 'YOU' ? '#ff4d1c' : '#1743d6'; g.beginPath(); g.roundRect(4, 4, 248, 72, 36); g.fill(); g.lineWidth = 6; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.font = 'italic 900 48px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(tag, 128, 42, 240); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; label = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); label.scale.set(2.0, .62, 1); label.position.y = 3.2; holder.add(label); }
+    if (tag) { const c = document.createElement('canvas'); c.width = 256; c.height = 80; const g = c.getContext('2d'); g.fillStyle = tag === 'YOU' ? '#ff4d1c' : '#1743d6'; g.beginPath(); g.roundRect(4, 4, 248, 72, 36); g.fill(); g.lineWidth = 6; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.font = 'italic 900 48px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(tag, 128, 42, 240); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; label = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); label.scale.set(2.0, .62, 1); label.position.y = 3.2; holder.add(label); if (TOY) label.visible = false; }
     const it = { holder, model: m, label, u: 0, side: 0, sink: 0, spin: 0, sag: 0, hop: 0, whirl: 0, bob: false, curve: curves.ridge, route: 'ridge', phys: null };
     cars.push(it); return it;
   }
@@ -418,7 +437,7 @@ export function createDiorama(canvas, theme) {
       hide.forEach(c => c.holder.visible = true); labels.forEach(l => l.visible = true); dressing.forEach(o => o.visible = true);
       return out;
     },
-    weather(s, n) { storm = s; night = n; },
+    weather(s, n) { storm = s; night = window.__toy ? n * .45 : n; },
     remove(it) { fx.recover(it); scene.remove(it.holder); cars.splice(cars.indexOf(it), 1); },
     clear() { fx.reset(); for (const c of [...cars]) this.remove(c); rope.visible = false; this.weather(0, 0); },
     // focus = a car to follow, or null for the whole table; close = push in for a breakdown
@@ -438,10 +457,15 @@ export function createDiorama(canvas, theme) {
         const far = tall ? 1.55 : .92;
         want.set(Math.sin(time * .08) * 14, 92 * far, 118 * far); look.lerp(new THREE.Vector3(0, -6, 6), k); band = .12; fy = .52;
       }
+      if (TOY && focus) {
+        const p = focus.holder.position, a = .55 + Math.sin(time * .07) * .5, far = close ? 17 : 25, up = close ? 16 : 29;
+        want.set(p.x + Math.sin(a) * far, p.y + up, p.z + Math.cos(a) * far);
+        look.copy(p); look.y += .8; band = close ? .15 : .13; fy = .5;
+      }
       const chase = !!focus;
       if (chase !== chasing || chase && camera.position.distanceTo(want) > 24) { camera.position.copy(want); if (chase) look.copy(focus.holder.position); chasing = chase; }
       camera.position.lerp(want, chase ? 1 - Math.exp(-dt * 4.5) : k);
-      const fov = chase ? 42 : 32, near = chase ? 5.6 * Math.min(1, camera.position.distanceTo(focus.holder.position) / 11) : .5; if (camera.fov !== fov || Math.abs(camera.near - near) > .05) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
+      const fov = chase ? (TOY ? 22 : 42) : 32, near = chase ? 5.6 * Math.min(1, camera.position.distanceTo(focus.holder.position) / 11) : .5; if (camera.fov !== fov || Math.abs(camera.near - near) > .05) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
       const minY = height(camera.position.x, camera.position.z) + 2.6; if (focus && camera.position.y < minY) camera.position.y = minY;
       camera.lookAt(look);
       shift.x += (shift.tx - shift.x) * k; shift.y += (shift.ty - shift.y) * k;
@@ -482,7 +506,7 @@ export function createDiorama(canvas, theme) {
       rain.visible = storm > .05 && !!focus;
       if (rain.visible) { const p = focus.holder.position; drops.forEach((d, i) => { d[1] -= dt * sky[2]; if (d[1] < 0) d[1] += 20; if (theme.weather === 'dust') { d[0] += dt * 14; if (d[0] > 20) d[0] -= 40; } rp.set([p.x + d[0], p.y + d[1], p.z + d[2], p.x + d[0] + sky[3], p.y + d[1] + sky[4], p.z + d[2]], i * 6); }); rainGeo.attributes.position.needsUpdate = true; }
       const dim = Math.max(night, storm * .45);
-      sun.intensity += ((2.3 - dim * 2.12) - sun.intensity) * k; hemi.intensity += ((.7 - night * .52) - hemi.intensity) * k;
+      sun.intensity += (((TOY ? 3 : 2.3) - dim * 2.12) - sun.intensity) * k; hemi.intensity += (((TOY ? .95 : .7) - night * .52) - hemi.intensity) * k;
       moon += (night - moon) * k;
       exposure += ((.86 - night * .26) - exposure) * k;
       // on the table it sits in a room; down among it, there's a sky and the distance goes hazy
@@ -491,12 +515,18 @@ export function createDiorama(canvas, theme) {
       scene.background.lerp(night > .5 ? NIGHT : DAY, k);
       if (focus) { scene.fog.color.copy(heaven.horizon).lerp(DUSKFOG, moon).multiplyScalar(1 - storm * .25); scene.fog.near = 34 - storm * 16; scene.fog.far = (theme.flat ? 190 : 120) - storm * 40; }
       else { scene.fog.color.copy(scene.background); scene.fog.near = 300; scene.fog.far = 620; }
+      if (TOY && focus) { scene.fog.near = 90; scene.fog.far = 420; beams.update(ORIGIN, camera, 0, time); }   // no haze: haze says "real and far away"
       beams.update(focus ? focus.holder.position : ORIGIN, camera, focus ? shaftStrength * (1 - moon) * (1 - storm * .7) : 0, time);
       lamp.intensity += ((night > .5 && focus ? 150 : 0) - lamp.intensity) * k;
       fill.intensity += ((night > .5 && focus ? 60 : 0) - fill.intensity) * k;
       if (focus) { const p = focus.holder.position, ang = focus.holder.rotation.y; lamp.position.set(p.x + Math.sin(ang) * 2, p.y + 1.6, p.z + Math.cos(ang) * 2); lamp.target.position.set(p.x + Math.sin(ang) * 11, p.y - .5, p.z + Math.cos(ang) * 11); fill.position.set(p.x + 3, p.y + 6, p.z + 3); }
       tick++;
-      const draw = !window.__noRender && (!!focus || tick % 2 === 0 || tick < 4);
+      held += dt;
+      const draw = !window.__noRender && (TOY && focus ? held >= .095 : !!focus || tick % 2 === 0 || tick < 4);
+      const nudged = [];
+      if (TOY && focus && draw) { held = 0;            // stop-motion: each picture, everything sits a hair differently
+        for (const c of cars) { const h = c.holder; nudged.push([h, h.position.clone(), h.rotation.y]); h.position.x += (rnd() - .5) * .07; h.position.y += rnd() * .05; h.position.z += (rnd() - .5) * .07; h.rotation.y += (rnd() - .5) * .022; }
+        renderer.shadowMap.needsUpdate = true; }
       if (draw) {
         const now = performance.now(), gap = now - stamp; stamp = now;
         if (focus && gap < 250) {                       // only judge speed while driving
@@ -509,7 +539,8 @@ export function createDiorama(canvas, theme) {
         const near = !!focus && !noRiver && Math.abs(focus.holder.position.x - riverX(focus.holder.position.z)) < 26;
         still.render(camera, near);
         const [, , , , tint, lift, sat] = worldLook(theme);
-        lens(scene, camera, { focus: fy, band, exposure: focus ? exposure * .98 : exposure, night: moon, speed: focus ? speed : 0, centre: [cx, cy], tint, lift, sat });
+        lens(scene, camera, { focus: fy, band, exposure: focus ? exposure * .98 : exposure, night: moon, speed: focus && !TOY ? speed : 0, centre: [cx, cy], tint, lift, sat });
+        for (const [h, pos, ry] of nudged) { h.position.copy(pos); h.rotation.y = ry; }
       }
     }
   };

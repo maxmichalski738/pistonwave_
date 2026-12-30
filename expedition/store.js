@@ -98,4 +98,4 @@ export async function onlineStore(client) {
     }
   };
 }
-export const openStore = async () => { if (!ONLINE) return localStore(); try { return await onlineStore(); } catch (e) { console.warn(e); return localStore(); } };
+export const openStore = async () => { if (!ONLINE || window.__toy) return localStore(); try { return await onlineStore(); } catch (e) { console.warn(e); return localStore(); } };

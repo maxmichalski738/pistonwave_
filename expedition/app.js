@@ -10,7 +10,8 @@ import { codeBox } from './player.js';
 
 const CARS = BASE_CARS.concat(EXTRA_CARS);
 // today's expedition (the preview can peek ahead: #day=1 is tomorrow)
-const offset = window.__manual ? +(location.hash.match(/day=(-?\d+)/)?.[1] || 0) : 0;   // players only ever get today's
+if (/[?&]toy=1/.test(location.search)) window.__toy = 1;   // the toy-camera test: a fixed day, and nothing is saved
+const offset = window.__toy ? 7 : !window.__manual ? 0 : +(location.hash.match(/day=(-?\d+)/)?.[1] || 0);
 const DAY = today(offset), SET = DAY.setting, EXP = DAY.id;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const byId = id => CARS.find(c => c.id === id);
@@ -31,7 +32,7 @@ setExpedition(DAY);
 const model = createDiorama($('#view'), SET);
 // the story beats sit where this day's roads actually meet the water
 for (const k of ['ridge', 'lake']) { const ford = model.crossing[k], dusk = Math.min(.82, Math.max(ford + .25, .76)); Object.assign(AT[k], { ford, climb: ford + .145, dusk, forest: Math.min(.92, dusk + .1) }); }
-let time = 0, run = null, me = null, mates = [], speed = 1, store = null, screen = 'brief';
+let time = 0, run = null, me = null, mates = [], speed = window.__toy ? 1.8 : 1, store = null, screen = 'brief';
 let features = new Map();
 const featuresOf = c => { if (!features.has(c.id)) { const m = makeCar(c); features.set(c.id, m.features || []); disposeCar(m); } return features.get(c.id); };
 
