@@ -76,15 +76,17 @@ function blob(body, fuzz, centre, sx, sy, sz, paint, wisps = 34, fine = 20) {
     fuzz.tri(ids[0], ids[1], ids[2]); fuzz.tri(ids[0], ids[2], ids[3]);
   }
 }
+const SNOW = { value: 0 };
 export function cottonMaterial(fibre = true) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: .55, ...(fibre ? { map: wispTexture(), alphaTest: .3, side: THREE.DoubleSide } : {}) });
   m.onBeforeCompile = sh => {
-    worldVaryings(sh);
+    worldVaryings(sh); sh.uniforms.pwSnow = SNOW; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float pwSnow;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         { float a = cn(vKw*vec3(23.0,9.0,23.0) + cn(vKw*5.0)*4.0), b = cn(vKw*vec3(9.0,31.0,14.0)), c = cn(vKw*62.0);
           diffuseColor.rgb *= 0.74 + 0.3*a + 0.14*b + 0.16*c;
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62,0.66,0.42), smoothstep(0.78, 0.95, cn(vKw*3.3+11.0))*0.22); }`)        // where the brush missed
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62,0.66,0.42), smoothstep(0.78, 0.95, cn(vKw*3.3+11.0))*0.22);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86,0.89,0.95), pwSnow * smoothstep(0.05, 0.6, vKn.y + (cn(vKw*7.0)-0.5)*0.8)); }`)        // where the brush missed
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.07;')   // light gets into wool
       .replace('#include <normal_fragment_maps>', BUMP('(cn(vKw*vec3(17.0,11.0,17.0))*0.7 + cn(vKw*44.0)*0.45)*0.075'));
     if (fibre) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
@@ -262,7 +264,8 @@ export function gravelMaps(base, { size = 1024, w = 512, stones = 5200, big = 7,
 }
 
 // ---------- everything scenic, made once ----------
-export function craftKit(phone) {
+export function craftKit(phone, { snow = 0 } = {}) {
+  SNOW.value = snow;
   const greens = [0x52702a, 0x3a5a2a, 0x687a2c, 0x304c2a];
   const bark = new THREE.MeshStandardMaterial({ color: 0x6b4a2c, vertexColors: true, roughness: .8, envMapIntensity: .5 });
   bark.onBeforeCompile = sh => { worldVaryings(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.6 + 0.8*cn(vec3(vKw.x*21.0, vKw.y*5.0, vKw.z*21.0));'); };

@@ -30,7 +30,7 @@ export function macroLens(renderer) {
         vec3 q = p + vec3(cos(a), sin(a), 0.0) * (k*0.55);
         vec4 s = proj * vec4(q, 1.0); vec3 hit = viewAt(s.xy/s.w*0.5+0.5);
         vec3 v = hit - p; float d2 = dot(v,v);
-        occ += max(dot(n, v) - 0.03, 0.0) / (d2 + 0.04) * smoothstep(1.2, 0.5, sqrt(d2)) * 0.3;
+        occ += max(dot(n, v) - 0.03 - 0.12 * sqrt(d2), 0.0) / (d2 + 0.04) * smoothstep(1.2, 0.5, sqrt(d2)) * 0.3;
       }
       c = max(c, vec3(0.0));            // one bad pixel must never spread through the blur
       c = min(c, vec3(40.0));

@@ -144,6 +144,8 @@ export function createDiorama(canvas, theme) {
     if (y > 5.5) C.lerp(tint.set(theme.high), smooth(5.5, 8.5, y));
     if (theme.snowline && y > theme.snowline) C.lerp(tint.set(0xf6f8fb), smooth(theme.snowline, theme.snowline + 1.4, y));
     if (TOY && y > 5 && !theme.snowline && !theme.lava) C.lerp(tint.set(noise(x * .37, z * .41) > 0 ? 0x66772e : 0x7a5c38), smooth(5, 7, y) * .85);
+    if (TOY && theme.id === 'mountain') C.lerp(tint.set(0xf1f4fa), clamp(.58 + noise(x * .19, z * .23) * .75 + noise(x * .9, z * .8) * .14, 0, .95) * (d < 3 ? .75 : 1));     // flocked snow with rock showing through
+    if (TOY && theme.id === 'salt') C.lerp(tint.set(0xf3efe4), .7);
     const bank = Math.min(lake(x, z) - 11.2, Math.abs(x - riverX(z)) - (half - 1.1));
     if (theme.grid && d > 3.4 && (Math.abs(((x + 700) % 9) - 4.5) > 3.7 || Math.abs(((z + 700) % 9) - 4.5) > 3.7)) C.set(0x55585d);
     if (theme.runway && d < 7) C.lerp(tint.set(0x7d7f80), smooth(7, 5.5, d));
@@ -302,7 +304,8 @@ export function createDiorama(canvas, theme) {
     const stand = (obj, x, z, ry, s = 1, lift = 0) => { obj.position.set(x, height(x, z) + lift, z); obj.rotation.y = ry; obj.scale.setScalar(s); fixed.add(obj); };
     for (const k of ['ridge', 'lake']) { const c = curves[k], len = c.getLength();
       for (let d = len * .03, i = 0; d < len * .97; d += 3.3 + rnd() * 2.4, i++) {
-        const u = d / len, side = rnd() > .5 ? 1 : -1, kind = i % 6, a = spot(k, u, 1.45, side);
+        const u = d / len, side = rnd() > .5 ? 1 : -1, a = spot(k, u, 1.45, side);
+        const kinds = { salt: [2, 5, 2, 5], city: [0, 5, 3, 5], airfield: [0, 1, 2, 0, 5], volcano: [2, 5, 0, 5], mountain: [0, 2, 3, 4, 5] }[theme.id] || [0, 1, 2, 3, 4, 5], kind = kinds[i % kinds.length];
         if (k === 'lake' && near(c.getPointAt(u).x, c.getPointAt(u).z)[0] < 6 && u < .4) continue;       // shared with the other road
         if (!clearAt(a.x, a.z, 3.2)) continue;
         if (kind === 0 || kind === 3) {                     // a stretch of fence with a few people behind it
@@ -315,6 +318,17 @@ export function createDiorama(canvas, theme) {
         else if (kind === 4) { const q = spot(k, u, 2.8, side); if (clearAt(q.x, q.z, 4.5)) stand(logPile(), q.x, q.z, q.ry + (rnd() - .5) * .4, 1.1); }
         else for (let p = 0, many = 1 + (rnd() * 3 | 0); p < many; p++) { const q = spot(k, Math.min(1, u + p * .8 / len), 1.2 + rnd() * .8, side); if (clearAt(q.x, q.z, 3)) stand(figure(n++), q.x, q.z, Math.atan2(q.t.z * side, -q.t.x * side) + (rnd() - .5), 1.15 + rnd() * .15, -.02); }
       } }
+  }
+  if (TOY && theme.grid) {                        // painted card pavement: kerb stones and slabs beside every street
+    const box = new THREE.BoxGeometry(1, 1, 1), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color(), lay = [];
+    for (const k of ['ridge', 'lake']) { const c = curves[k], len = c.getLength();
+      for (let d = 0, i = 0; d < len; d += .62, i++) { const u = d / len, p = c.getPointAt(u), t = c.getTangentAt(u), hw = halfWidth(k, u);
+        for (const side of [1, -1]) for (let row = 0; row < 4; row++) { const lat = side * (hw + (row ? .02 + row * .6 - .12 : .08)), x = p.x - t.z * lat, z = p.z + t.x * lat;
+          if (near(x, z)[0] < Math.abs(lat) - .12) continue;
+          lay.push({ x, z, y: yAt(k, u) + (row ? .04 : .09) - rnd() * .006, ry: Math.atan2(t.x, t.z), w: row ? .57 : .16, h: row ? .07 : .14, l: .59, c: row ? [0xaaa79f, 0xb6b2a9, 0x9f9c95][(i + row) % 3 === 0 ? 2 : rnd() * 2 | 0] : (i % 2 ? 0xd8d4ca : 0xc4c0b6) }); } } }
+    const mesh = new THREE.InstancedMesh(box, weathered(new THREE.MeshStandardMaterial({ roughness: .92 }), [1.06, 1.03, .96]), lay.length);
+    lay.forEach((o, i) => { mesh.setMatrixAt(i, m4.compose(new THREE.Vector3(o.x, o.y, o.z), q.setFromAxisAngle(up, o.ry), new THREE.Vector3(o.w, o.h, o.l))); mesh.setColorAt(i, col.set(o.c)); });
+    mesh.receiveShadow = true; mesh.frustumCulled = false; scene.add(mesh);
   }
   if (TOY) { fixed.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
     for (const o of fixed.children) { const b = new THREE.Box3().setFromObject(o), mid = b.getCenter(new THREE.Vector3()); o.userData.mid = [mid.x, mid.z]; o.userData.tall = b.max.y - b.min.y > 2; }
@@ -461,7 +475,7 @@ export function createDiorama(canvas, theme) {
   const ORIGIN = new THREE.Vector3(); scene.add(sun.target);
   const DAY = new THREE.Color(0x2a1f17), NIGHT = new THREE.Color(0x070a14), DUSKFOG = new THREE.Color(0x0b1020);
   const wheelSpray = spray(scene, phone ? 500 : 1100), beams = shafts(scene, theme), still = mirror(renderer, scene, water, WATER, phone ? .35 : .5);
-  const vP = new THREE.Vector3(), vV = new THREE.Vector3(), proj = new THREE.Vector3(); let speed = 0, chasing = false, lift = 0;
+  const vP = new THREE.Vector3(), vV = new THREE.Vector3(), proj = new THREE.Vector3(); let speed = 0, chasing = false, lift = 0, hill = 0;
   const ray = new THREE.Ray(), hit = new THREE.Vector3(), from = new THREE.Vector3();
   function blocked(cam, car) {
     from.copy(car); from.y += 1; const d = from.distanceTo(cam); ray.origin.copy(from); ray.direction.copy(cam).sub(from).normalize();
@@ -589,6 +603,11 @@ export function createDiorama(canvas, theme) {
       if (cut) camera.position.copy(want); else camera.position.lerp(want, chase ? 1 - Math.exp(-dt * 4.5) : k);
       const fov = chase ? (TOY ? lensFov : 42) : 32, near = chase ? (TOY ? 1 : 5.6 * Math.min(1, camera.position.distanceTo(focus.holder.position) / 11)) : .5; if (camera.fov !== fov || Math.abs(camera.near - near) > .05) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
       const minY = height(camera.position.x, camera.position.z) + (TOY ? 1.1 : 2.6); if (focus && camera.position.y < minY) camera.position.y = minY;
+      if (TOY && focus) {                        // never let a bank or a cone stand between the lens and the car
+        const p = focus.holder.position, c = camera.position; let need = 0;
+        for (let i = 1; i < 20; i++) { const f = i / 21, over = height(c.x + (p.x - c.x) * f, c.z + (p.z - c.z) * f) + .5 - (c.y + (p.y + .8 - c.y) * f); if (over > 0) need = Math.max(need, over / (1 - f)); }
+        need = Math.min(need, 30); hill += (need - hill) * (need > hill || Math.abs(need - hill) > 8 ? Math.min(1, dt * 6) : Math.min(1, dt)); c.y += hill;
+      }
       camera.lookAt(look);
       shift.x += (shift.tx - shift.x) * k; shift.y += (shift.ty - shift.y) * k;
       const vw = canvas.clientWidth || 1, vh = canvas.clientHeight || 1;

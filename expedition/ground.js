@@ -11,7 +11,7 @@ export const halfWidth = (route, u) => u < TOWN_END ? 3.1 : u < TOWN_END + .03 ?
 let wet = false, heightAt = null;
 let side = -1, soil = {}, crossing = { ridge: .484, lake: .556 };
 // each day's setting says which side of the road to use, what the earth is like and where the water is
-export function setGround(o) { heightAt = o.heightAt || null; side = o.drive === 'right' ? 1 : -1; soil = { dirt: o.dirt, clay: o.clay }; if (o.crossing) crossing = o.crossing; flatLand = !!o.flat; wet = o.weather === 'rain'; Object.assign(TARMAC, o.allTarmac ? { ridge: 2, lake: 2 } : { ridge: .2, lake: .52 }); }
+export function setGround(o) { heightAt = o.heightAt || null; side = o.drive === 'right' ? 1 : -1; soil = { dirt: o.dirt, clay: o.clay, verge: { mountain: '0.55,0.57,0.62', salt: '0.66,0.62,0.52', city: '0.16,0.16,0.17', airfield: '0.14,0.13,0.11', volcano: '0.04,0.03,0.028', coast: '0.34,0.25,0.12' }[o.id] }; if (o.crossing) crossing = o.crossing; flatLand = !!o.flat; wet = o.weather === 'rain'; Object.assign(TARMAC, o.allTarmac ? { ridge: 2, lake: 2 } : { ridge: .2, lake: .52 }); }
 export const laneOffset = u => { const t = Math.max(0, Math.min(1, (u - TOWN_END + .012) / .06)); return side * 1.45 * (1 - t * t * t * (t * (t * 6 - 15) + 10)); };   // eases out of the lane: no corner in the path
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const sm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -96,7 +96,7 @@ function toyRoadMaterial(look, rnd) {
         if (vEdge.y + (en(vRw.xz*3.0)-0.5)*0.55 + (en(vRw.xz*13.0)-0.5)*0.3 + (vEdge.y < 0.999 ? (en(vRw.xz*34.0)-0.5)*0.5 : 0.0) < 0.5) discard;
         // past the road itself it turns into the shoulder: loose silt that thins out into the verge
         float shoulder = smoothstep(0.06, -0.06, cover);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.19,0.115,0.058) * (0.55 + en(vRw.xz*11.0)*0.6 + en(vRw.xz*47.0)*0.45), shoulder);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${soil.verge || '0.19,0.115,0.058'}) * (0.55 + en(vRw.xz*11.0)*0.6 + en(vRw.xz*47.0)*0.45), shoulder);
         if (-vEdge.x + ragged*1.3 > 0.95) discard;
         ${kind === 'tarmac' ? 'if (vEdge.z > 0.5 && shoulder >= 0.5) discard; if (vEdge.z > 0.5) diffuseColor.rgb = texture2D(map, vec2(0.37, vMapUv.y)).rgb;' : ''}
         float big = en(vRw.xz*0.45); diffuseColor.rgb *= 0.82 + 0.36*big;`);

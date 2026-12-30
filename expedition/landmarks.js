@@ -45,6 +45,8 @@ export function dress({ theme, set, beside, rnd, curves }) {
   if (id === 'airfield') {
     for (const [u, o] of [[.07, -9], [.16, -9], [.25, -9]]) at('ridge', u, o, hangar(), Math.PI / 2);
     at('ridge', .11, 10, tower()); for (const u of [.13, .2, .28]) at('ridge', u, 6, jet(), 0);
+    for (const [u, o] of [[.1, 7.5], [.22, -7.5], [.46, 7.5], [.7, -7.5], [.9, 7.5]]) at('lake', u, o, jet(), rnd() * 2 - 1);
+    for (const [u, o] of [[.16, 11], [.55, -11], [.8, 11]]) at('lake', u, o, hangar(), Math.PI / 2);
     for (const k of ['ridge', 'lake']) for (let u = .36; u < .96; u += .022) at(k, u, rnd() > .5 ? 3.4 : -3.4, cone());
     for (const u of [.42, .66, .8]) at('ridge', u, 4.6, tyres());
   }

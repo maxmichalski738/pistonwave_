@@ -11,12 +11,14 @@ import { codeBox } from './player.js';
 const CARS = BASE_CARS.concat(EXTRA_CARS);
 // today's expedition (the preview can peek ahead: #day=1 is tomorrow)
 if (/[?&]toy=1/.test(location.search)) window.__toy = 1;   // the toy-camera test: a fixed day, and nothing is saved
-const offset = window.__toy ? 7 : !window.__manual ? 0 : +(location.hash.match(/day=(-?\d+)/)?.[1] || 0);
+// in the test, ?world=coast (or jungle, mountain, salt, city, airfield, volcano) picks which table to look at
+const wanted = window.__toy && (new URLSearchParams(location.search).get('world') || (location.hash.includes('day=') ? '' : 'jungle'));
+const offset = wanted ? [...Array(70).keys()].find(n => today(n).setting.id === wanted) ?? 0 : +(location.hash.match(/day=(-?\d+)/)?.[1] ?? 0);
 const DAY = today(offset), SET = DAY.setting, EXP = DAY.id;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const byId = id => CARS.find(c => c.id === id);
 const find = (make, model) => CARS.find(c => c.make === make && c.model === model);
-const fits = c => DAY.fits(c);
+const fits = c => !!window.__toy || DAY.fits(c);
 const money = n => '£' + n.toLocaleString('en-GB');
 const full = c => `${c.year} ${c.make} ${c.model}`;
 const esc = s => String(s).replace(/[&<>"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
