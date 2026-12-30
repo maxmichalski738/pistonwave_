@@ -970,6 +970,7 @@ body.has-bar.bar-mini .toast.show { bottom: 64px; }
 .cars-grid .car-card, .submissions-grid .sub-card, .gc-sub-card { content-visibility:auto; contain-intrinsic-size:auto 260px; }
 </style>
   <script src="/vendor/supabase.js"></script>
+<script src="/testmode.js"></script>
 </head>
 <body>
 
@@ -984,7 +985,6 @@ body.has-bar.bar-mini .toast.show { bottom: 64px; }
     <a data-tab="gc">Trio</a>
     <a data-tab="gcv">Trio Votes <span id="gcvBadge" style="font-family:VT323,monospace;color:var(--yellow);"></span></a>
     <a data-tab="garage">Garage</a>
-    <a href="/expedition/" style="color:var(--yellow)">Expedition</a>
     <button id="loginBtnMobile" class="nav-mobile-login" style="display:none;">Log in</button>
   </div>
   <button id="loginBtn" class="nav-cta">Log in</button>
@@ -1009,7 +1009,7 @@ body.has-bar.bar-mini .toast.show { bottom: 64px; }
       <div id="heroPicks" style="font-family:VT323,monospace;font-size:26px;color:var(--yellow);letter-spacing:3px;margin-top:10px;min-height:26px;"></div>
     </div>
 
-    <a class="exp-promo" href="/expedition/"><b>NEW: EXPEDITION</b><span id="expPromoText">Take a cheap car somewhere it shouldn't go. New route every day.</span><em>PLAY ▶</em></a>
+    
 
 
     <div class="picker-grid">
@@ -1071,8 +1071,9 @@ body.has-bar.bar-mini .toast.show { bottom: 64px; }
       </div>
     </div>
     <p style="color:rgba(255,255,255,0.6);margin-bottom:24px;font-size:17px;letter-spacing:1px;">
-      Tap a car to back the pick. One vote per submission. Fastest fingers win.
+      Tap a car to back the pick. One vote per submission.
     </p>
+    <p style="margin:0 0 14px;color:var(--yellow);font-weight:700">Vote for the most inspired choice. It does not have to be the one that got furthest.</p>
     <div id="submissionsGrid" class="submissions-grid"></div>
   </section>
 
@@ -1228,9 +1229,10 @@ body.has-bar.bar-mini .toast.show { bottom: 64px; }
   <div class="path-inner">
     <div class="path-pips">
       <button type="button" data-stage="drive"><b>1</b> Pick</button>
-      <button type="button" data-stage="race"><b>2</b> Race</button>
+      <button type="button" data-stage="race"><b>2</b> Drive</button>
       <button type="button" data-stage="vote"><b>3</b> Vote</button>
       <button type="button" data-stage="trio"><b>4</b> Trio</button>
+      <button type="button" data-stage="garage"><b>5</b> Garage</button>
     </div>
     <div class="path-row">
       <p class="path-info" id="pathInfo" aria-live="polite"></p>
@@ -2408,6 +2410,7 @@ let subsSort = 'votes';
 
 // ============ ELIGIBILITY ============
 function isEligible(c) {
+  if (TODAY && TODAY.fits) return TODAY.fits(c);
   if (!TODAY) return true;
   if (TODAY.max_price && c.price > TODAY.max_price) return false;
   if (TODAY.drivetrain_blacklist && TODAY.drivetrain_blacklist.length > 0 && TODAY.drivetrain_blacklist.includes(c.drivetrain)) return false;
@@ -2555,10 +2558,9 @@ function renderSelected() {
       ${elig ? '> ELIGIBLE FOR THIS CHALLENGE' : '> INELIGIBLE: ' + reasons.join(' · ')}
     </div>
     ${alreadySubmitted
-      ? `<button class="btn-submit" id="submitPick">${c.id === myCarId ? '▶ RACE MY PICK' : '▶ RACE MY LOCKED PICK'}</button>`
+      ? `<button class="btn-submit" id="submitPick">${c.id === myCarId ? '▶ DRIVE MY PICK' : '▶ DRIVE MY LOCKED PICK'}</button>`
       : `<button class="btn-submit" id="submitPick" ${(TODAY && elig && !isOffline()) ? '' : 'disabled'}>
-          ${isOffline() ? 'SAVING IS OFFLINE' : !elig ? 'DOES NOT FIT THE BRIEF' : 'LOCK IN AND RACE ▶'}</button>`}
-    ${alreadySubmitted && c.id === myCarId ? '' : '<button class="btn-race" id="raceBtn" type="button">TEST RACE FIRST</button>'}
+          ${isOffline() ? 'SAVING IS OFFLINE' : !elig ? 'DOES NOT FIT THE BRIEF' : 'LOCK IN AND DRIVE ▶'}</button>`}
     ${(() => {
       const gs = garageSlots.indexOf(c.id);
       if (gs >= 0) return `<button class="btn-garage-add in-garage" disabled>✓ IN GARAGE: SLOT ${gs+1}</button>`;
@@ -2652,19 +2654,20 @@ async function lockInAndRace() {
 function raceStep() {
   const c = CARS.find(x => x.id === (myCarId || selectedId));
   if (!c) { switchTab('today'); showToast('PICK A CAR FIRST'); return; }
-  startRace(c, { label: 'NEXT: VOTE ▶', go: () => switchTab('submissions') });
+  location.href = '/expedition/?car=' + c.id;
 }
 // ============ PATHWAY BAR ============
-const STAGES = [['drive', 'Pick', 'today'], ['race', 'Race', 'today'], ['vote', 'Vote', 'submissions'], ['trio', 'Trio', 'gc']];
+const STAGES = [['drive', 'Pick', 'today'], ['race', 'Drive', 'today'], ['vote', 'Vote', 'submissions'], ['trio', 'Trio', 'gc'], ['garage', 'Garage', 'garage']];
 let barKey = '', barDone = null, cheer = '', cheerUntil = 0, barAction = null;
 const dayKey = k => 'pw_' + k + '_' + (TODAY ? TODAY.id : '');
 const otherPicks = () => submissions.filter(s => s.id !== userSubmissionId);
 function stagesDone() {
   return {
     drive: !!userSubmissionId,
-    race: !!localStorage.getItem(dayKey('raced')),
+    race: !!localStorage.getItem(dayKey('drove')),
     vote: submissions.some(s => userVotes.has(s.id)) || !!localStorage.getItem(dayKey('voted')),
-    trio: !!gcUserSubId
+    trio: !!gcUserSubId,
+    garage: !!localStorage.getItem(dayKey('garage'))
   };
 }
 const activeTab = () => (document.querySelector('.tab-section.active')?.id || 'tab-today').slice(4);
@@ -2679,20 +2682,20 @@ function barState(done) {
   const go = (label, run, info, quiet) => ({ stage, label, run, info, quiet });
   const toVote = () => switchTab('submissions'), toTrio = () => switchTab('gc');
   const name = c => c ? c.make + ' ' + c.model : 'your car';
+  if (tab === 'garage') stage = 'garage';
   if (stage === 'drive') {
-    if (isOffline()) return sel ? go('RACE IT', () => startRace(sel), 'Saving is offline, but you can still race.')
-                                : go('PICK A CAR', toCars('todayFilters'), 'Tap any car to race it.', true);
+    if (isOffline()) return go('PICK A CAR', toCars('todayFilters'), 'Saving is offline, so your pick will not count.', true);
     if (tab !== 'today') return go('START: PICK A CAR', () => switchTab('today'), 'Today starts with one car for the brief.');
-    if (sel && isEligible(sel)) return go('LOCK IN AND RACE', lockInAndRace, 'You chose the ' + name(sel) + '.');
+    if (sel && isEligible(sel)) return go('LOCK IN AND DRIVE', lockInAndRace, 'You chose the ' + name(sel) + '.');
     return go('PICK YOUR CAR', toCars('todayFilters'), 'Tap any car below. It has to fit the brief.', true);
   }
-  if (stage === 'race') return go('RACE MY CAR', raceStep, 'The ' + name(mine) + ' is locked in. The ghost rivals are waiting.');
+  if (stage === 'race') return go('DRIVE IT', raceStep, 'The ' + name(mine) + ' is locked in. Now see if it can make the journey.');
   if (stage === 'vote') {
     if (done.vote && done.trio) return go('BACK TO TODAY', () => switchTab('today'), 'Your vote is counted and your trio is already in.', true);
     if (done.vote) return go('NEXT: TRIO', toTrio, 'Your vote is counted, so now build a 3-car garage.');
     if (!otherPicks().length) return go('NEXT: TRIO', () => { localStorage.setItem(dayKey('voted'), '1'); toTrio(); }, 'Nobody else has picked yet, so nothing to vote on.');
-    if (tab === 'submissions') return go('SKIP TO TRIO', toTrio, 'Press VOTE on the pick you like best.', true);
-    return go('NEXT: VOTE', toVote, 'See what everyone else chose and back one.');
+    if (tab === 'submissions') return go('SKIP TO TRIO', toTrio, 'Vote for the most inspired choice, even if it never arrived.', true);
+    return go('NEXT: VOTE', toVote, 'See what everyone else chose and back the most inspired.');
   }
   if (stage === 'trio') {
     if (!done.trio) {
@@ -2701,15 +2704,20 @@ function barState(done) {
       if (n >= 3) return go('SUBMIT MY TRIO', () => document.getElementById('gcSubmitBtn').click(), '3 of 3 chosen. Happy with them?');
       return go('CHOOSE 3 CARS', toCars('gcCarsGrid'), n + ' of 3 chosen. Tap cars below to add them.', true);
     }
-    if (firstOpen) return go('BACK TO ' + firstOpen[1].toUpperCase(), () => switchTab(firstOpen[2]), 'Trio is in. You skipped a stage.');
+    if (firstOpen && firstOpen[0] !== 'garage') return go('BACK TO ' + firstOpen[1].toUpperCase(), () => switchTab(firstOpen[2]), 'Trio is in. You skipped a stage.');
+  }
+  if (!done.garage) {
+    if (tab !== 'garage') return go('NEXT: MY GARAGE', () => switchTab('garage'), 'Last stop: your own three-car garage.');
+    stage = 'garage';
+    return go('GARAGE DONE', () => { localStorage.setItem(dayKey('garage'), '1'); switchTab('today'); renderSteps(); }, 'Keep three favourites here. Change them any time.');
   }
   stage = 'end';
-  return mine ? go('SHARE MY PICK', () => showShareCard(mine), 'All four are done, and a new brief arrives tomorrow.')
+  return mine ? go('SHARE MY PICK', () => showShareCard(mine), 'All five are done, and a new brief arrives tomorrow.')
               : go('BACK TO TODAY', () => switchTab('today'), 'You have finished for today, and a new brief arrives tomorrow.');
 }
 function renderSteps() {
   const bar = document.getElementById('pathBar');
-  const show = !!TODAY && ['today', 'submissions', 'gc', 'gcv'].includes(activeTab());
+  const show = !!TODAY && ['today', 'submissions', 'gc', 'gcv', 'garage'].includes(activeTab());
   bar.hidden = !show;
   document.body.classList.toggle('has-bar', show);
   if (!show) return;
@@ -2767,7 +2775,7 @@ document.getElementById('doneBack').addEventListener('click', hideDone);
 document.getElementById('pathNext').addEventListener('click', () => { if (barAction) barAction(); renderSteps(); });
 document.querySelectorAll('#pathBar [data-stage]').forEach(b => b.addEventListener('click', () => {
   const [id, , tab] = STAGES.find(x => x[0] === b.dataset.stage);
-  if (id === 'race' && (userSubmissionId || selectedId !== null)) raceStep(); else switchTab(tab);
+  if (id === 'race' && userSubmissionId) raceStep(); else switchTab(tab);
   renderSteps();
 }));
 setInterval(renderSteps, 400);
@@ -2800,6 +2808,11 @@ function showShareCard(car) {
 
 
 // ============ SUBMISSIONS RENDER ============
+function tripResult(s, mine) {
+  const text = mine ? localStorage.getItem(dayKey('result')) : s.result;
+  return text ? `<div class="sub-specs" style="color:var(--yellow)">${cleanText(text)}</div>` : '';
+}
+const cleanText = t => String(t).replace(/[&<>"]/g, '');
 function renderSubmissions() {
   const grid = document.getElementById('submissionsGrid');
   let list = [...submissions];
@@ -2825,6 +2838,7 @@ function renderSubmissions() {
       <div class="sub-silhouette">${carPic(c)}</div>
       <div class="sub-car-name">${c.year} ${c.make} ${c.model}</div>
       <div class="sub-specs">${FLAGS[c.country]} · ${c.hp}hp · ${c.drivetrain} · <span class="price">${fmt(c.price)}</span></div>
+      ${tripResult(s, isYours)}
       <div class="sub-actions">
         <div class="vote-count">▲ ${s.votes_count||0}</div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -2912,10 +2926,11 @@ async function renderFame() {
     seen.add(w.challenge_id); winners.push(w);
   });
   if (!winners.length) return say('NO WINNERS YET. THE FIRST PICK WITH A VOTE GOES HERE.');
+  const exp = await import('/expedition/expeditions.js');
   box.innerHTML = winners.slice(0, 30).map(w => {
     const c = CARS.find(x => x.id === w.car_id);
     if (!c) return '';
-    const ch = generateDailyChallenge(w.challenge_id);
+    const now = exp.today(), ch = exp.today(Math.round((Date.parse(w.challenge_id) - Date.parse(now.id)) / 864e5));
     return `<div class="sub-card gold">
       <div class="sub-time">${w.challenge_id} · ${ch.title}</div>
       <div class="sub-user">→ ${cleanName(w.username).toUpperCase()}</div>
@@ -3286,22 +3301,16 @@ function generateDailyChallenge(dateStr){
 }
 
 async function loadChallenge() {
-  const dateStr = new Date().toISOString().slice(0,10);
-  const data = generateDailyChallenge(dateStr);
-  TODAY = {
-    id: data.id, number: data.number, title: data.title, description: data.description,
-    closes_at: data.closes_at, max_price: data.max_price,
-    drivetrain_blacklist: data.drivetrain_blacklist || []
-  };
-  document.getElementById('challengeTag').textContent = '▶ CHALLENGE ' + String(data.number).padStart(3, '0');
-  document.getElementById('heroTitle').textContent = data.title;
-  document.getElementById('heroBody').textContent = data.description || '';
+  const DAY = (await import('/expedition/expeditions.js')).today();
+  const cap = DAY.rules[0].match(/£([\d,]+)/);
+  const end = new Date(); end.setHours(23, 59, 59, 0);
+  TODAY = { id: DAY.id, number: DAY.number, title: DAY.title, description: DAY.intro, closes_at: end.toISOString(),
+            max_price: cap ? +cap[1].replace(/,/g, '') : 5000, drivetrain_blacklist: [], fits: DAY.fits };
+  document.getElementById('challengeTag').textContent = '▶ EXPEDITION ' + String(DAY.number).padStart(3, '0') + ' · ' + DAY.setting.name.toUpperCase();
+  document.getElementById('heroTitle').textContent = DAY.title;
+  document.getElementById('heroBody').textContent = DAY.intro;
   const container = document.getElementById('challengeConstraints');
-  const chips = [];
-  if (data.max_price) chips.push(`<span class="chip">BUDGET ≤ ${fmt(data.max_price)}</span>`);
-  if (data.drivetrain_blacklist && data.drivetrain_blacklist.length > 0) {
-    data.drivetrain_blacklist.forEach(dt => chips.push(`<span class="chip warn">NO ${dt}</span>`));
-  }
+  const chips = [`<span class="chip">${DAY.rules[0]}</span>`];
   chips.push(`<span class="chip time" id="countdown">▣ LOADING...</span>`);
   container.innerHTML = chips.join('');
 }
@@ -3702,7 +3711,7 @@ function tickCountdown() {
 // ============ INIT ============
 async function init() {
   // 1. Everything that needs no database, straight away
-  loadChallenge();
+  await loadChallenge();
   loadGcChallenge();
   renderCars();
   renderSelected();
@@ -3734,6 +3743,7 @@ async function init() {
         }
       }
       if (new URLSearchParams(location.search).get('account') === '1') { await playerReady; if (currentUser || openToAll) openAccount(); else openLogin(openAccount); }
+      await seedTest();
       await Promise.all([loadSubmissions(), loadGcSubmissions()]);
       await Promise.all([loadUserState(), loadGarage(), loadGcUserState()]);
     })(), 8000);
@@ -3747,11 +3757,28 @@ async function init() {
     renderSubmissions();
     updateSubBadge();
     listsAt = Date.now();
+    if (new URLSearchParams(location.search).get('tab') === 'submissions') {
+      history.replaceState(null, '', location.pathname);
+      document.querySelectorAll('.welcome-modal-bg').forEach(m => m.classList.remove('show'));
+      switchTab('submissions'); window.pwAskFeedback?.();
+    }
+    renderSteps();
   } catch (e) {
     console.warn('Database unavailable', e);
     document.getElementById('offlineBanner').hidden = false;
     renderSelected();
   }
+}
+async function seedTest() {
+  if (!window.PW_TEST || !TODAY || PW_TEST.has(TODAY.id)) return;
+  const [sim, exp] = await Promise.all([import('/expedition/sim.js'), import('/expedition/expeditions.js')]);
+  const day = exp.today(); sim.setExpedition(day);
+  const pool = CARS.filter(isEligible), names = ['rusty_volvo_42', 'dusty_saab_7', 'brave_panda_19', 'noisy_capri_3', 'soggy_jeep_88'];
+  PW_TEST.seed(TODAY.id, names.map((username, i) => {
+    const c = pool[(i * 37 + 11) % pool.length];
+    const trip = sim.simulate(c, i % 2 ? 'lake' : 'ridge', ['spare', 'rope', 'tools'][i % 3], {});
+    return { username, car_id: c.id, votes_count: (i * 3) % 7, result: trip.stranded ? 'Never made it. ' + trip.verdict : 'Arrived in ' + sim.clock(trip.hours) };
+  }));
 }
 function withTimeout(promise, ms) {
   return Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error('timed out')), ms))]);
@@ -3856,12 +3883,13 @@ document.addEventListener('DOMContentLoaded', function() {
     <div class="welcome-modal-box">
       <div class="welcome-tag">▶ WELCOME TO</div>
       <div class="welcome-title">PISTON<span>WAVE</span></div>
-      <div class="welcome-body">Four quick games, one new brief a day.</div>
+      <div class="welcome-body">One new brief every day, and one run through it.</div>
       <div class="welcome-features">
         <div class="welcome-feature"><strong>1. PICK</strong> the car you would choose</div>
-        <div class="welcome-feature"><strong>2. RACE</strong> it in 3D</div>
+        <div class="welcome-feature"><strong>2. DRIVE</strong> it and see if it gets there</div>
         <div class="welcome-feature"><strong>3. VOTE</strong> on everyone else's</div>
-        <div class="welcome-feature"><strong>4. TRIO</strong>: build a 3-car garage</div>
+        <div class="welcome-feature"><strong>4. TRIO</strong>: three cars on one budget</div>
+        <div class="welcome-feature"><strong>5. GARAGE</strong>: keep your favourites</div>
       </div>
       <button class="welcome-go-btn" id="welcomeGoBtn">LET'S GO ▶</button>
     </div>
@@ -3878,11 +3906,9 @@ document.addEventListener('DOMContentLoaded', function() {
     </div>
   </div>
 </div>
-<script type="module">
-// today's expedition by name in the pointer above the car picker
-import('/expedition/expeditions.js').then(m => { const d = m.today(); if (d?.title) document.getElementById('expPromoText').textContent = `Today: ${d.title}. Can your cheap car make it?`; }).catch(() => {});
-</script>
+
 <noscript><p style="padding:24px;color:#fff">Pistonwave needs JavaScript switched on to work.</p></noscript>
 <script src="/site.js" defer></script>
+<script type="module" src="/feedback.js"></script>
 </body>
 </html>

@@ -42,9 +42,9 @@ function show(name) {
   for (const id of ['hud', 'controls']) $('#' + id).hidden = name !== 'drive';
   if (name !== 'drive') { caption(''); $('#call').hidden = true; }
 }
-$('#start').onclick = () => { show('garage'); renderShelf(); };
+$('#start').onclick = () => { if (pick.car) show('loadout'); else location.href = '/'; };
 $('#back').onclick = () => show('brief');
-$('#back2').onclick = () => show('garage');
+$('#back2').onclick = () => { location.href = '/'; };
 $('#next').onclick = () => show('loadout');
 
 const BACKS = ['#ff4d1c', '#1743d6', '#ffd21a', '#007a70'];
@@ -267,13 +267,14 @@ function shareText() {
 async function seal() {
   const shot = model.portrait(me);
   show('result');
+  localStorage.setItem('pw_drove_' + EXP, '1'); localStorage.setItem('pw_result_' + EXP, resultLine());
   $('#verdict').textContent = headline();
   await drawCard(shot);
   const rows = [`<li><b>You · ${esc(run.car.model)}</b><span>${resultLine()}</span></li>`].concat(others.map(m => `<li><b>${esc(m.name)} · ${esc(m.car.model)}</b><span>${run.rescued.includes(m.name) ? 'Rescued by you.' : m.stranded ? `Stuck ${STRANDED[m.stranded]}.` : `Arrived in ${clock(m.hours)}.`}</span></li>`));
   $('#summary').innerHTML = `<h3 style="margin-top:14px">What happened</h3><ul class="log">${run.story.events.map(e => `<li>${e.text}</li>`).join('')}</ul>
     <h3>Convoy</h3><ul class="convoy">${rows.join('')}</ul>${others.length ? '' : '<p class="note">On your own today. Beat your shelf, or chase the stamps you missed.</p>'}`;
   const stuck = run.story.stranded && !run.helped;
-  $('#actions').innerHTML = `${stuck ? '<button class="go" id="mech">Flag down a mechanic (+6 hours)</button>' : ''}${stuck && pick.mates === 'demo' ? '<button class="blue grow" id="matetow">Get Priya to tow you</button>' : ''}<button class="grow" id="save">Save card</button><button class="grow" id="copy">Share result</button><button class="grow" id="again">${store?.online && await store.user() ? 'Back to the table' : 'Try again'}</button>`;
+  $('#actions').innerHTML = `${stuck ? '<button class="go" id="mech">Flag down a mechanic (+6 hours)</button>' : ''}${stuck && pick.mates === 'demo' ? '<button class="blue grow" id="matetow">Get Priya to tow you</button>' : ''}<button class="grow" id="save">Save card</button><button class="grow" id="copy">Share result</button><button class="go" id="vote">See the other picks and vote</button><button class="grow" id="again">${store?.online && await store.user() ? 'Try another route' : 'Try again'}</button>`;
   $('#mech')?.addEventListener('click', () => rescue(SET.helper[0], find('Toyota', 'Hilux N50 Diesel Pickup'), SET.helper[1], 6));
   $('#matetow')?.addEventListener('click', () => rescue('Priya', PRETEND[1].car, 'PRIYA', 3));
   $('#save').onclick = e => $('#card').toBlob(b => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `pistonwave-${EXP}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); e.target.textContent = 'Saved'; } catch { e.target.textContent = 'Press and hold the card'; } });
@@ -282,6 +283,7 @@ async function seal() {
     const copy = () => navigator.clipboard ? navigator.clipboard.writeText(text).then(() => done('Copied'), () => done('Could not copy')) : done('Could not copy');
     if (navigator.share) navigator.share({ text }).catch(x => { if (x.name !== 'AbortError') copy(); }); else copy();
   };
+  $('#vote').onclick = () => { location.href = '/?tab=submissions'; };
   $('#again').onclick = () => { run = null; layout(); renderCollection(); show('brief'); };
   await store?.saveRun({ key: store.online ? EXP : `${EXP}|${run.car.id}|${run.route}|${run.kit}`, expedition: EXP, car_id: run.car.id, route: run.route, kit: run.kit, calls: run.calls, hours: +run.hours.toFixed(2), cond: run.story.cond, stranded: run.story.stranded, helped: run.helped || null, verdict: headline(), stamps: earned() });
   renderCollection();
@@ -392,6 +394,9 @@ if (!window.__manual) (function loop(now) {
 })(last);
 
 hydrate(byId);
+const chosen = byId(+new URLSearchParams(location.search).get('car'));
+if (chosen && fits(chosen)) { pick.car = chosen; show('loadout'); $('#loadout .head small').textContent = full(chosen).toUpperCase(); }
+$('#start').textContent = chosen ? 'Drive my pick' : 'Choose your car first';
 openStore().then(async s => {
   store = s;
   const token = new URLSearchParams(location.search).get('mate');
