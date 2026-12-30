@@ -108,6 +108,28 @@ export function house(wall, roof, w, h, d, shop, style) {
     put(g, cast(w * .4, .4, d * .35, .05), enamel(roof), -w * .18, h + .2, -d * .2);
   } else put(g, roofGeo(w * 1.16, .75, d * 1.14), enamel(roof), 0, h, 0);
   if (style !== 'flat') for (let i = -3; i <= 3; i++) for (const s of [-1, 1]) { const rib = put(g, new THREE.BoxGeometry(Math.hypot(w * .58, .75), .04, .07), enamel(roof, { roughness: .2, metalness: .4 }), s * w * .29, h + .39, i * d * .16); rib.rotation.z = -s * Math.atan2(.75, w * .58); }
+  if (window.__toy) {
+    const trim = matte(0xcdc3ae), stone = matte(0x6f665a), tin = enamel(roof, { roughness: .55, metalness: .25 });
+    put(g, new THREE.BoxGeometry(w + .14, .22, d + .14), stone, 0, .11, 0);
+    if (style !== 'flat') {
+      const run = Math.hypot(w * .58, .75), tilt = Math.atan2(.75, w * .58);
+      for (const s of [-1, 1]) {
+        for (let z = -d * .56; z <= d * .56; z += .17) put(g, cyl(.035, run, 6).rotateZ(Math.PI / 2), tin, s * w * .29, h + .405, z).rotation.z = -s * tilt;
+        put(g, new THREE.BoxGeometry(.07, .12, d * 1.16), trim, s * w * .58, h - .02, 0);                      // gutter board
+        put(g, cyl(.04, h, 6), stone, s * (w / 2 + .05), h / 2, d / 2 - .12);                                   // downpipe
+      }
+      put(g, cyl(.07, d * 1.16, 8).rotateX(Math.PI / 2), tin, 0, h + .78, 0);
+    }
+    for (let f = 0; f < Math.max(1, Math.floor(h / 1.25)); f++) for (let i = 0; i < 2; i++) for (const s of [-1, 1]) {
+      const y = .75 + f * 1.15, z = -d / 4 + i * d / 2, x = s * (w / 2 + .09);
+      put(g, new THREE.BoxGeometry(.04, .43, .03), trim, x, y, z); put(g, new THREE.BoxGeometry(.04, .03, .38), trim, x, y, z);     // glazing bars
+      put(g, new THREE.BoxGeometry(.14, .06, .62), stone, x, y - .31, z);                                                          // sill
+      put(g, new THREE.BoxGeometry(.11, .08, .6), trim, x, y + .31, z);                                                            // lintel
+    }
+    for (const s of [-1, 1]) put(g, new THREE.BoxGeometry(.07, 1.08, .1), trim, s * .35, .54, d / 2 + .05);
+    put(g, new THREE.BoxGeometry(.8, .09, .12), trim, 0, 1.08, d / 2 + .05);
+    put(g, new THREE.BoxGeometry(.9, .08, .3), stone, 0, .04, d / 2 + .2);
+  }
   const floors = Math.max(1, Math.floor(h / 1.25));
   for (let f = 0; f < floors; f++) for (let i = 0; i < 2; i++) {
     const y = .75 + f * 1.15, z = -d / 4 + i * d / 2;

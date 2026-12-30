@@ -22,10 +22,12 @@ export function effects(scene, water = -.2) {
   let jobs = [];
   const rand = Math.random;
   function puff(p, color, n, { up = 2, out = 1, size = .5, life = 1, grow = 1, gravity = 0, solid = false, glow = false } = {}) {
+    const fade = window.__toy && !solid ? .4 : 1;
+    if (window.__toy) { size *= .42; up *= .6; out *= .6; }             // wisps and grit at model scale
     for (let i = 0; i < n; i++) {
       const m = solid ? new THREE.Mesh(chunk, new THREE.MeshStandardMaterial({ color, roughness: .5, transparent: true, emissive: glow ? color : 0 })) : new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color, transparent: true, depthWrite: false, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending, rotation: rand() * 6 }));
       m.position.copy(p).add(new THREE.Vector3((rand() - .5) * .5, rand() * .3, (rand() - .5) * .5)); const s = size * (.6 + rand() * .8); m.scale.setScalar(s);
-      scene.add(m); bits.push({ m, s, life: life * (.7 + rand() * .6), age: 0, grow, gravity, v: new THREE.Vector3((rand() - .5) * out * 2, up * (.5 + rand()), (rand() - .5) * out * 2) });
+      scene.add(m); bits.push({ m, s, life: life * (.7 + rand() * .6), age: 0, grow, gravity, fade, v: new THREE.Vector3((rand() - .5) * out * 2, up * (.5 + rand()), (rand() - .5) * out * 2) });
     }
   }
   const at = (it, x, y, z) => it.holder.localToWorld(new THREE.Vector3(x, y, z));
@@ -46,10 +48,11 @@ export function effects(scene, water = -.2) {
       const from = new THREE.Vector3(centre.x + (rand() - .5) * size.x * 3, target.y + rand(), centre.z + (rand() - .5) * size.z * 1.6);
       ray.set(from, target.sub(from).normalize()); const h = ray.intersectObjects(solid, false)[0]; if (!h) continue;
       const m = new THREE.Mesh(chunk, T.matte(colour)); m.userData.mud = true;
-      model.chassis.add(m); m.position.copy(model.chassis.worldToLocal(h.point.clone())); const s = .04 + rand() * .09; m.scale.set(s, s * .6, s); m.lookAt(from);
+      model.chassis.add(m); m.position.copy(model.chassis.worldToLocal(h.point.clone())); const s = (.04 + rand() * .09) * (window.__toy ? .4 : 1); m.scale.set(s, s * .6, s); m.lookAt(from);
     }
   }
   function sticker(it, text, fill) {
+    if (window.__toy) return;                       // no cartoon bursts on a model set
     const s = word(text, fill); scene.add(s); let t = 0;
     jobs.push({ it: null, run(dt) { t += dt; const k = Math.min(1, t * 6), pop = k < 1 ? k * 1.25 : 1 + .25 * Math.max(0, 1 - (t - .17) * 6); s.scale.set(3.1 * pop, 1.55 * pop, 1); s.position.copy(it.holder.position).add(new THREE.Vector3(0, 5 + t * .35, 0)); s.material.opacity = Math.max(0, Math.min(1, (2.4 - t) * 2)); return t < 2.4; }, end() { scene.remove(s); s.material.map.dispose(); s.material.dispose(); } });
   }
@@ -89,7 +92,7 @@ export function effects(scene, water = -.2) {
       const v = out.clone().multiplyScalar(.6 + rand() * (big ? 3 : 2)); v.y = 1.5 + rand() * (big ? 6 : 4);
       throwDrop(p.clone().addScaledVector(out, r), v, .02 + rand() * .04);
     }
-    puff(p, 0xeaf7fb, 3, { up: .6, out: 2.4, size: .35, life: .5, grow: .7 });
+    if (!window.__toy) puff(p, 0xeaf7fb, 3, { up: .6, out: 2.4, size: .35, life: .5, grow: .7 });
   }
   function eyes(it) {                                 // something watching from the bushes
     const g = new THREE.Group(); for (const [x, z] of [[-5.5, 4], [6, 6], [-4, -3]]) for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.11, 8, 6), new THREE.MeshBasicMaterial({ color: 0xe8ff5a })); e.position.copy(at(it, x + s * .28, 1.1, z)); g.add(e); }
@@ -105,6 +108,7 @@ export function effects(scene, water = -.2) {
   const dropGeo = new THREE.SphereGeometry(1, 6, 4), dropMat = new THREE.MeshStandardMaterial({ color: 0xdff4fb, roughness: .05, metalness: .2, transparent: true, opacity: .85, emissive: 0x20333c });
   const spray = [], up = new THREE.Vector3(0, 1, 0);
   function throwDrop(p, v, s) {
+    if (window.__toy) { if (spray.length > 140 || rand() < .55) return; s *= .55; v.multiplyScalar(.6); }        // droplets at the model's own scale
     if (spray.length > 420) return;
     const m = new THREE.Mesh(dropGeo, dropMat); m.position.copy(p); scene.add(m); spray.push({ m, v, s });
   }
@@ -117,7 +121,7 @@ export function effects(scene, water = -.2) {
       const v = side.clone().multiplyScalar(s * (1.2 + rand() * 2.6)).addScaledVector(fwd, (rand() - .1) * 2.2 * (speed + .3)); v.y = 1.6 + rand() * (entering ? 5 : 3.4) * (speed + .35);
       throwDrop(at_, v, .022 + rand() * .045);
     }
-    if (speed > .1 && rand() < dt * 26) { const at_ = p.clone().addScaledVector(fwd, 2.1); at_.y = water + .1; puff(at_, 0xf2fcff, 1, { up: .5, out: 1.1, size: .55, life: .5, grow: 1.4 }); }
+    if (!window.__toy && speed > .1 && rand() < dt * 26) { const at_ = p.clone().addScaledVector(fwd, 2.1); at_.y = water + .1; puff(at_, 0xf2fcff, 1, { up: .5, out: 1.1, size: .55, life: .5, grow: 1.4 }); }
   }
   function stepSpray(dt) {
     for (let i = spray.length - 1; i >= 0; i--) {
@@ -146,7 +150,7 @@ export function effects(scene, water = -.2) {
     step(dt) {
       stepSpray(dt);
       jobs = jobs.filter(j => { if (j.run(dt)) return true; j.end(); return false; });
-      for (let i = bits.length - 1; i >= 0; i--) { const b = bits[i]; b.age += dt; b.v.y -= b.gravity * dt; b.m.position.addScaledVector(b.v, dt); b.m.scale.setScalar(Math.max(.01, b.s * (1 + b.grow * b.age))); b.m.material.opacity = Math.max(0, 1 - b.age / b.life); if (b.age > b.life) { scene.remove(b.m); b.m.material.dispose(); bits.splice(i, 1); } }
+      for (let i = bits.length - 1; i >= 0; i--) { const b = bits[i]; b.age += dt; b.v.y -= b.gravity * dt; b.m.position.addScaledVector(b.v, dt); b.m.scale.setScalar(Math.max(.01, b.s * (1 + b.grow * b.age))); b.m.material.opacity = Math.max(0, 1 - b.age / b.life) * b.fade; if (b.age > b.life) { scene.remove(b.m); b.m.material.dispose(); bits.splice(i, 1); } }
     }
   };
 }

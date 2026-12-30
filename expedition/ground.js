@@ -1,6 +1,7 @@
 // The route itself: height along each road, the bumps in it, the road surfaces and the river.
 import * as THREE from '/vendor/three.module.js';
 import { roadMaps } from './realism.js';
+import { weathered } from './mini.js';
 
 export const TOWN_END = .2;
 export const TARMAC = { ridge: .2, lake: .52 };
@@ -43,20 +44,20 @@ function surface(kind, rnd) {
     for (const x of [70, 186]) { const gr = g.createLinearGradient(x - 30, 0, x + 30, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.5, 'rgba(0,0,0,.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - 30, 0, 60, 512); }
     g.fillStyle = '#e9e2c4'; for (let y = 0; y < 512; y += 128) g.fillRect(124, y, 8, 70); g.fillRect(18, 0, 5, 512); g.fillRect(233, 0, 5, 512);
     g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 1.5; for (let i = 0; i < 9; i++) { let x = rnd() * 256, y = rnd() * 512; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 6; k++) g.lineTo(x += rnd() * 24 - 12, y += rnd() * 16); g.stroke(); }
-    speck(9, ['rgba(30,28,28,.55)'], 6, 16);
+    if (!window.__toy) speck(9, ['rgba(30,28,28,.55)'], 6, 16);
   } else {
     speck(260, ['rgba(255,220,170,.10)', 'rgba(60,25,10,.13)'], 8, 30);
     for (const x of [78, 178]) { const gr = g.createLinearGradient(x - 26, 0, x + 26, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.5, kind === 'clay' ? 'rgba(55,12,0,.55)' : 'rgba(70,35,10,.4)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - 26, 0, 52, 512);
       g.strokeStyle = 'rgba(40,15,5,.22)'; g.lineWidth = 3; for (let y = 0; y < 512; y += 11) { g.beginPath(); g.moveTo(x - 12, y); g.lineTo(x, y + 6); g.lineTo(x + 12, y); g.stroke(); } }
     speck(1800, ['rgba(255,235,200,.16)', 'rgba(50,25,12,.28)', 'rgba(150,120,95,.35)'], .6, 3);
     speck(40, ['#80664f', '#957a5e', '#6d5440'], 2, 4.5);
-    if (kind === 'clay') for (let i = 0; i < 7; i++) { g.fillStyle = 'rgba(70,30,14,.85)'; const x = 60 + rnd() * 140, y = rnd() * 512; g.beginPath(); g.ellipse(x, y, 10 + rnd() * 16, 16 + rnd() * 26, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,200,170,.35)'; g.lineWidth = 2; g.stroke(); }
-    speck(90, ['rgba(90,120,40,.55)'], 2, 5);
+    if (kind === 'clay' && !window.__toy) for (let i = 0; i < 7; i++) { g.fillStyle = 'rgba(70,30,14,.85)'; const x = 60 + rnd() * 140, y = rnd() * 512; g.beginPath(); g.ellipse(x, y, 10 + rnd() * 16, 16 + rnd() * 26, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,200,170,.35)'; g.lineWidth = 2; g.stroke(); }
+    speck(window.__toy ? 25 : 90, ['rgba(90,120,40,.55)'], 2, 5);
   }
   // ragged edges so the road sinks into the verge instead of looking like tape
   g.globalCompositeOperation = 'destination-out';
   for (let y = 0; y < 512; y += 3) for (const x of [0, 256]) { g.beginPath(); g.arc(x, y, (kind === 'tarmac' ? 3 : 7) + rnd() * (kind === 'tarmac' ? 6 : 16), 0, 7); g.fill(); }
-  const maps = roadMaps(c, kind, wet, rnd);
+  const maps = roadMaps(c, kind, wet && !window.__toy, rnd);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return { map: t, ...maps };
 }
 
@@ -64,7 +65,9 @@ function surface(kind, rnd) {
 export function roadMesh(scene, route, curve, yAt, bump, keep, rnd) {
   const length = curve.getLength(), steps = Math.ceil(length / .22), across = [-1, -.82, -.62, -.42, -.3, -.2, -.1, 0, .1, .2, .3, .42, .62, .82, 1];
   const mats = {};
-  const matFor = kind => mats[kind] || (mats[kind] = new THREE.MeshStandardMaterial({ ...surface(kind, rnd), roughness: 1, envMapIntensity: 1.25, alphaTest: .5, polygonOffset: true, polygonOffsetFactor: -2 }));
+  const matFor = kind => { if (mats[kind]) return mats[kind]; const m = new THREE.MeshStandardMaterial({ ...surface(kind, rnd), roughness: 1, envMapIntensity: window.__toy ? .7 : 1.25, alphaTest: .5, polygonOffset: true, polygonOffsetFactor: -2 });
+    if (window.__toy) { m.bumpMap = null; m.color.setScalar(kind === 'tarmac' ? .85 : .68); weathered(m, [1.14, 1.04, .9]); }
+    return mats[kind] = m; };
   const kindAt = u => u < TARMAC[route] ? 'tarmac' : u > .6 && u < .8 ? 'clay' : 'dirt';
   let cur = null;
   const flush = () => {
@@ -135,7 +138,7 @@ export function riverMesh(riverX, z0, z1, half, y, mat) {
   const nz = 320, nx = 12, pos = [], uv = [], idx = [];
   for (let j = 0; j <= nz; j++) { const z = z0 + (z1 - z0) * j / nz; for (let i = 0; i <= nx; i++) { const a = i / nx * 2 - 1; pos.push(riverX(z) + a * half, y, z); uv.push(j / nz, Math.abs(a)); } }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; idx.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   return new THREE.Mesh(g, mat);
 }
 export function lakeMesh(mat) {

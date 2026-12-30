@@ -32,7 +32,7 @@ setExpedition(DAY);
 const model = createDiorama($('#view'), SET);
 // the story beats sit where this day's roads actually meet the water
 for (const k of ['ridge', 'lake']) { const ford = model.crossing[k], dusk = Math.min(.82, Math.max(ford + .25, .76)); Object.assign(AT[k], { ford, climb: ford + .145, dusk, forest: Math.min(.92, dusk + .1) }); }
-let time = 0, run = null, me = null, mates = [], speed = window.__toy ? 1.8 : 1, store = null, screen = 'brief';
+let time = 0, run = null, me = null, mates = [], speed = 1, store = null, screen = 'brief';
 let features = new Map();
 const featuresOf = c => { if (!features.has(c.id)) { const m = makeCar(c); features.set(c.id, m.features || []); disposeCar(m); } return features.get(c.id); };
 
