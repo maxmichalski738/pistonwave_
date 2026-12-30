@@ -8,6 +8,7 @@ import { tiltShift } from './lens.js';
 import { macroLens } from './dof.js';
 import { scenery, groundMaterialMini, resinMaterial, addDepth, weathered, clearView } from './mini.js';
 import { buildYaris, fridgeLoad } from './yaris.js';
+import { skyBackdrop, farLand } from './flora.js';
 import { effects } from './fx.js';
 import { TARMAC, makeBumps, roadMesh, waterMaterial, riverMesh, lakeMesh, halfWidth, laneOffset, setGround } from './ground.js';
 
@@ -16,7 +17,8 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-const curveFor = (roads, r) => new THREE.CatmullRomCurve3([...roads.head, ...roads[r], ...roads.tail].map(([x, z]) => V(x, z)), false, 'centripetal');
+// a fine distance table: with three.js's default of 200 entries the car's speed visibly stutters on a long road
+const curveFor = (roads, r) => Object.assign(new THREE.CatmullRomCurve3([...roads.head, ...roads[r], ...roads.tail].map(([x, z]) => V(x, z)), false, 'centripetal'), { arcLengthDivisions: 8000 });
 
 let land_ = null;                       // the world being built
 function raw(x, z) {
@@ -45,12 +47,14 @@ export function createDiorama(canvas, theme) {
   const ratio = () => Math.min(window.devicePixelRatio || 1, STEPS[step], Math.sqrt(2.4e6 / Math.max(1, canvas.clientWidth * canvas.clientHeight)));
   renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
   const lens = tiltShift(renderer); const macro = window.__toy ? macroLens(renderer) : null; let exposure = 1, moon = 0;
-  const TOY = !!window.__toy; let held = 1;
-  // die-cast paint needs something to reflect: a dark studio with a few big soft lamps
-  const studio = (() => { const room = new THREE.Scene(); room.background = new THREE.Color(0x3a4048);
-    for (const [x, y, z, w, h, k] of [[0, 30, 0, 34, 12, 5], [-28, 10, 14, 8, 30, 3], [30, 8, -8, 5, 24, 2.2], [0, 6, 34, 30, 4, 1.6]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k, k), side: THREE.DoubleSide })); p.position.set(x, y, z); p.lookAt(0, 0, 0); room.add(p); }
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(60, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x8a7a62, side: THREE.DoubleSide })); floor.position.y = -8; room.add(floor);
-    const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(room, .015).texture; pm.dispose(); return t; })();
+  const TOY = !!window.__toy;
+  // die-cast paint needs something to reflect: a bright daylight set, blue above, pale horizon, warm ground, big soft lamps
+  const studio = (() => { const room = new THREE.Scene();
+    const dome = new THREE.SphereGeometry(60, 48, 24), P = dome.attributes.position, cols = [], c = new THREE.Color();
+    for (let i = 0; i < P.count; i++) { const h = P.getY(i) / 60; if (h > 0) c.setRGB(1.05, 1.1, 1.15).lerp(new THREE.Color(.28, .46, .86), Math.min(1, h * 1.8)); else c.setRGB(.55, .52, .42).lerp(new THREE.Color(.16, .15, .09), Math.min(1, -h * 4)); cols.push(c.r, c.g, c.b); }
+    dome.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); room.add(new THREE.Mesh(dome, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+    for (const [x, y, z, w, h, k] of [[-20, 28, 14, 16, 16, 7], [30, 12, -6, 6, 22, 2.6], [6, 10, 34, 30, 7, 1.8], [-30, 6, -12, 5, 16, 2]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k * .98, k * .95), side: THREE.DoubleSide })); p.position.set(x, y, z); p.lookAt(0, 0, 0); room.add(p); }
+    const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(room, .012).texture; pm.dispose(); return t; })();
   function diecast(m) {
     m.root.traverse(o => { if (!o.isMesh) return; for (const s of [].concat(o.material)) { if (!s.isMeshStandardMaterial) continue;
       s.envMap = studio; s.flatShading = false;
@@ -66,17 +70,18 @@ export function createDiorama(canvas, theme) {
   }
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x2a1f17); scene.fog = new THREE.Fog(0x2a1f17, 300, 620);
   const camera = new THREE.PerspectiveCamera(32, 16 / 9, .5, 900);
-  const heaven = makeSky(renderer, theme); if (window.__toy) { heaven.uniforms.top.value.set(0x3f566b); heaven.uniforms.low.value.set(0x6f8266); heaven.uniforms.cover.value = .5; heaven.uniforms.sunC.value.set(0x8a7a60); heaven.horizon.set(0x6f8266); } scene.environment = TOY ? studio : heaven.env; heaven.dome.visible = false; scene.add(heaven.dome);
+  const heaven = makeSky(renderer, theme); if (window.__toy) heaven.horizon.set(0xc3d6e8); scene.environment = TOY ? studio : heaven.env; heaven.dome.visible = false; scene.add(heaven.dome);
+  const backdrop = TOY ? skyBackdrop() : null; if (backdrop) { backdrop.visible = false; scene.add(backdrop); }
   const phone = Math.min(window.innerWidth, window.innerHeight) < 620;
-  const hemi = new THREE.HemisphereLight(heaven.horizon.getHex(), 0x5a4634, .5); scene.add(hemi);
-  const sun = new THREE.DirectionalLight(worldLook(theme)[2], 2.3); sun.position.set(-50, 70, 35); sun.castShadow = true;
+  const hemi = new THREE.HemisphereLight(TOY ? 0xdce9ff : heaven.horizon.getHex(), TOY ? 0x8f8660 : 0x5a4634, .5); scene.add(hemi);
+  const sun = new THREE.DirectionalLight(TOY ? 0xfff0dc : worldLook(theme)[2], 2.3); sun.position.set(-50, 70, 35); sun.castShadow = true;
   sun.shadow.mapSize.setScalar(TOY && !(Math.min(window.innerWidth, window.innerHeight) < 620) ? 4096 : 2048); Object.assign(sun.shadow.camera, { left: -85, right: 85, top: 65, bottom: -65, near: 10, far: 220 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .4; scene.add(sun);
 
   const curves = { ridge: curveFor(theme.roads, 'ridge'), lake: curveFor(theme.roads, 'lake') };
   // where each road meets the river
   const crossing = {};
   for (const [k, c] of Object.entries(curves)) { let best = 1e9; for (let i = 0; i <= 600; i++) { const u = .35 + i / 600 * .35, p = c.getPointAt(u), d = Math.abs(p.x - riverX(p.z)); if (d < best) { best = d; crossing[k] = u; } } if (noRiver) crossing[k] = .5; }
-  setGround({ ...theme, crossing });
+  setGround({ ...theme, crossing, heightAt: (x, z) => height(x, z) });
   const samples = [];
   for (const [k, c] of Object.entries(curves)) for (const p of c.getSpacedPoints(420)) {
     let y = raw(p.x, p.z) * .55 + .35;
@@ -108,8 +113,8 @@ export function createDiorama(canvas, theme) {
     const l = lake(x, z); if (l < 13) h = THREE.MathUtils.lerp(-2.2, h, smooth(8, 13, l));
     const rv = Math.abs(x - riverX(z));
     if (rv < half + 3) h = Math.max(h, THREE.MathUtils.lerp(WATER + .5, h, smooth(half, half + 3, rv)));
-    const [d, y] = near(x, z); if (d < 9) h = THREE.MathUtils.lerp(y - .3, h, smooth(3.3, 8.5, d));
-    if (rv < half) h = Math.min(h, THREE.MathUtils.lerp(WATER - 1.1, h, smooth(half - 1.8, half, rv)));
+    const [d, y] = near(x, z); if (d < 9) h = THREE.MathUtils.lerp(y - (window.__toy ? .17 : .3), h, smooth(3.3, 8.5, d));
+    if (rv < half) h = Math.min(h, THREE.MathUtils.lerp(WATER - (window.__toy ? .72 : 1.1), h, smooth(half - 2.1, half, rv)));
     return h;
   }
 
@@ -142,13 +147,15 @@ export function createDiorama(canvas, theme) {
     if (theme.runway && d < 7) C.lerp(tint.set(0x7d7f80), smooth(7, 5.5, d));
     if (theme.lava) { const v = Math.abs(Math.sin(x * .17 + Math.sin(z * .11) * 3) + Math.sin(z * .14 + x * .05) * .5); if (v < .09 && d > 4.5 && Math.hypot(x - theme.peak.x, z - theme.peak.z) < theme.peak.r * .8) C.set(v < .045 ? 0xffa12a : 0xd2400f); }
     if (bank < 1.2) C.lerp(tint.set(0xbda376), smooth(1.2, 0, bank)).lerp(tint.set(0x5f5138), smooth(0, -1.4, bank));
-    C.offsetHSL(0, 0, (rnd() - .5) * .05 + noise(x * 2.1, z * 1.7) * .018); if (TOY) { C.offsetHSL(0, -.12, -.06); C.lerp(tint.set(0x6a4a30), smooth(6, 3, d) * .55); } col.push(C.r, C.g, C.b);
+    C.offsetHSL(0, 0, (rnd() - .5) * .05 + noise(x * 2.1, z * 1.7) * .018); if (TOY) { C.offsetHSL(0, .02, .025); C.lerp(tint.set(0x9a7248), smooth(5, 3, d) * .5); } col.push(C.r, C.g, C.b);
   }
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i; idx.push(a, a + NX + 1, a + 1, a + 1, a + NX + 1, a + NX + 2); }
   const land = new THREE.BufferGeometry(); land.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); land.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); land.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); land.setIndex(idx); land.computeVertexNormals();
   const grain = document.createElement('canvas'); grain.width = grain.height = 256; { const g = grain.getContext('2d'); g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 5200; i++) { const v = rnd() > .5 ? 255 : 120; g.fillStyle = `rgba(${v},${v},${v},${.15 + rnd() * .4})`; g.fillRect(rnd() * 256, rnd() * 256, 1 + rnd() * 2.5, 1 + rnd() * 5); } }
   const grainT = new THREE.CanvasTexture(grain); grainT.wrapS = grainT.wrapT = THREE.RepeatWrapping; grainT.anisotropy = 8;
   add(land, TOY ? groundMaterialMini() : groundMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, map: grainT, bumpMap: grainT, roughness: .94, envMapIntensity: .55, color: 0xffffff }), theme), 0, 0, 0, true);
+  const colourAt = (x, z) => { const i = Math.round(clamp((x - X0) / (X1 - X0), 0, 1) * NX), j = Math.round(clamp((z - Z0) / (Z1 - Z0), 0, 1) * NZ), k = (j * (NX + 1) + i) * 3; return new THREE.Color(col[k], col[k + 1], col[k + 2]); };
+  let beyond = null;
   // cut edges of the model, in layers like a school geography model
   const edge = (pts) => { for (const [lo, hi, colr] of [[-7, -5, 0x4a2f1d], [-5, -3, 0x7b4a2a], [-3, null, 0xa9763f]]) { const p = [], id = []; pts.forEach(([x, z], i) => { const top = height(x, z); p.push(x, Math.min(lo, top), z, x, hi === null ? top : Math.min(hi, top), z); if (i) { const a = (i - 1) * 2; id.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(id); g.computeVertexNormals(); add(g, mat(colr, { side: THREE.DoubleSide }), 0, 0, 0, false); } };
   const line = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
@@ -205,7 +212,7 @@ export function createDiorama(canvas, theme) {
   };
   const trees = [];
   if (!TOY) for (const f of theme.forests) forest(...f);
-  else scenery({ scene, theme, height, near, samples, free, riverX, noRiver, lake, WATER, bumps, curves, yAt, halfWidth, solids: trees });
+  else { const kit = scenery({ scene, theme, height, near, samples, free, riverX, noRiver, lake, WATER, bumps, curves, yAt, halfWidth, solids: trees }); beyond = farLand({ x0: X0, x1: X1, z0: Z0, z1: Z1, height, colourAt, kit }); beyond.visible = false; scene.add(beyond); }
   // clumps of grass blades, low bushes and reeds along the water
   const clumpGeo = (n, h, spread, w) => { const p = []; for (let i = 0; i < n; i++) { const a = rnd() * 6.3, d = rnd() * spread, x = Math.cos(a) * d, z = Math.sin(a) * d, lean = .15 + rnd() * .35, hh = h * (.6 + rnd() * .6), tx = x + Math.cos(a) * hh * lean, tz = z + Math.sin(a) * hh * lean, sx = -Math.sin(a) * w, sz = Math.cos(a) * w; p.push(x - sx, 0, z - sz, x + sx, 0, z + sz, tx, hh, tz); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); const nn = g.attributes.normal; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, 1, 0); return g; };
   const scatter = (geo, n, gap, colour, scale, where) => {
@@ -313,19 +320,24 @@ export function createDiorama(canvas, theme) {
   const headingAt = (curve, u) => { const t = curve.getTangentAt(clamp(u, 0, 1)); return Math.atan2(t.x, t.z); };
   const bend = (curve, u, from = 0, span = 3.2) => { const len = curve.getLength(); let d = headingAt(curve, u + (from + span) / len) - headingAt(curve, u + from / len); d = Math.atan2(Math.sin(d), Math.cos(d)); return d / span; };
   function place(it, moved = 0) {                   // where on the map it is; height and lean come from the springs
-    const u = clamp(it.u, 0, 1), p = it.curve.getPointAt(u), t = it.curve.getTangentAt(u), lat = lateral(it);
+    const u = clamp(it.u, 0, 1), p = it.curve.getPointAt(u), lat = lateral(it), span = 4 / it.curve.getLength();
+    // the lane sits off the centre line: average the direction over a car's length so bends join without a jerk
+    const t = new THREE.Vector3(); for (let i = -4; i <= 4; i++) t.addScaledVector(it.curve.getTangentAt(clamp(u + i / 4 * span, 0, 1)), 5 - Math.abs(i)); t.normalize();
     const x = p.x - t.z * lat, z = p.z + t.x * lat, jumped = !it.phys || Math.hypot(it.holder.position.x - x, it.holder.position.z - z) > 2.5;
     it.holder.position.x = x; it.holder.position.z = z;
     // point where the car is actually going, wander included
     const len = it.curve.getLength(), du = 1 / len, drift = it.side ? 0 : Math.atan2(wander(u + du) - wander(u), 1);
-    it.holder.rotation.set(0, Math.atan2(t.x, t.z) + it.spin + drift + (it.slip || 0), 0);
+    it.yawWant = Math.atan2(t.x, t.z) + it.spin + drift + (it.slip || 0); if (jumped) it.holder.rotation.set(0, it.yawWant, 0);
     it.odo = (it.odo || 0) + (jumped ? 0 : moved);
     it.kappa = bend(it.curve, u, -.8, 2.6);
-    for (const w of it.model.wheels) { w.spin.rotation.x += moved / w.r; if (w.home === undefined) w.home = w.pivot.position.y; }
+    for (const w of it.model.wheels) if (w.home === undefined) w.home = w.pivot.position.y;
     if (jumped) { it.phys = null; suspend(it, 0); }
   }
   // each wheel feels the ground under it; the body rides on soft springs above them
   function suspend(it, dt) {
+    // wheels turn by the ground actually covered, measured where the car is drawn (the casting is scaled to .9)
+    if (dt > 0 && it.last) { const dx = it.holder.position.x - it.last.x, dz = it.holder.position.z - it.last.z, d = Math.hypot(dx, dz), h = it.holder.rotation.y; if (d < 1.5) { const fwd = dx * Math.sin(h) + dz * Math.cos(h) < 0 ? -1 : 1; for (const w of it.model.wheels) w.spin.rotation.x += fwd * d / (w.r * it.holder.scale.x); } }
+    (it.last || (it.last = {})).x = it.holder.position.x; it.last.z = it.holder.position.z;
     const S = .9, len = it.curve.getLength(), lat = lateral(it), b = bumps[it.route].bump, wheels = it.model.wheels;
     let front = 0, rear = 0, left = 0, right = 0, nf = 0, nr = 0, nl = 0, nx = 0, track = 1, wb = 2.4, zf = 0, zr = 0;
     const ground = wheels.map(w => {
@@ -341,6 +353,10 @@ export function createDiorama(canvas, theme) {
     const q = it.phys || (it.phys = { y: want.y, p: want.p, r: want.r, vy: 0, vp: 0, vr: 0 });
     // weight transfer: the nose dips under braking, lifts pulling away, and the body leans out of bends
     if (dt > 0) {
+      // the heading eases round (shortest way), so a corner in the data never shows as a flick
+      const turn = Math.atan2(Math.sin(it.yawWant - it.holder.rotation.y), Math.cos(it.yawWant - it.holder.rotation.y));
+      it.holder.rotation.y += it.whirl > 0 ? turn : turn * (1 - Math.exp(-dt * 14));
+      for (let t = dt; t > 0; t -= .008) { const h = Math.min(.008, t); it.vs = (it.vs || 0) + (30 * ((it.sink || 0) - (it.sunk || 0)) - 11 * (it.vs || 0)) * h; it.sunk = (it.sunk || 0) + it.vs * h; }
       const v = clamp(((it.odo || 0) - (it.odoLast || 0)) / dt, -14, 14), was = it.v || 0;
       it.v = was + (v - was) * Math.min(1, dt * 7); it.odoLast = it.odo || 0;
       it.acc = (it.acc || 0) + (clamp((it.v - was) / dt, -12, 12) - (it.acc || 0)) * Math.min(1, dt * 6);
@@ -354,15 +370,16 @@ export function createDiorama(canvas, theme) {
     for (let left_ = dt; left_ > 0; left_ -= .016) { const h = Math.min(.016, left_);
       for (const [a, v, w, z] of [['y', 'vy', 11, .75], ['p', 'vp', 8, .7], ['r', 'vr', 7, .6]]) { q[v] += (w * w * (want[a] - q[a]) - 2 * z * w * q[v]) * h; q[a] += q[v] * h; }
     }
-    const wobble = it.bob ? Math.sin(performance.now() / 320) * .05 : 0;
-    it.holder.position.y = q.y - it.sink + wobble + Math.sin((it.hop || 0) * Math.PI) * .6;
-    it.model.root.rotation.set(q.p + (it.sag || 0) * .07, 0, q.r - (it.sag || 0) * .11 + (it.bob ? Math.sin(performance.now() / 410) * .035 : 0), 'ZXY');
+    it.clock = (it.clock || 0) + dt;
+    const wobble = it.bob ? Math.sin(it.clock * 3.1) * .05 : 0;
+    it.holder.position.y = q.y - (it.sunk || 0) + wobble + Math.sin((it.hop || 0) * Math.PI) * .6;
+    it.model.root.rotation.set(q.p + (it.sag || 0) * .07, 0, q.r - (it.sag || 0) * .11 + (it.bob ? Math.sin(it.clock * 2.4) * .035 : 0), 'ZXY');
     wheels.forEach((w, i) => {                       // wheels move up and down inside their arches
       const body = q.y - w.pivot.position.z * S * Math.sin(q.p) + w.pivot.position.x * S * Math.sin(q.r);
       const travel = clamp((ground[i] - body) / S, -.09, .12);
       // the car model tips as one piece, so undo that tip for the wheel before adding its own travel
       w.pivot.position.y = w.home + travel + w.pivot.position.z * Math.sin(q.p) - w.pivot.position.x * Math.sin(q.r) + (q.y - it.holder.position.y) / S * 0;
-      if (it.model.rigid) w.pivot.position.y = w.home + clamp(travel, -.025, .045);      // a casting's wheels barely leave their arches
+      if (it.model.rigid) w.pivot.position.y = w.home + clamp((ground[i] - body - (it.holder.position.y - q.y)) / S, -.13, .13);   // the wheels stay on the road however the casting tips      // a casting's wheels barely leave their arches
     });
   }
 
@@ -390,7 +407,7 @@ export function createDiorama(canvas, theme) {
   const shaftStrength = { jungle: 1, coast: .5, mountain: .6, volcano: .45, salt: .3, airfield: .25, city: .15 }[theme.id] ?? .5;
   // dust, mud, water or snow thrown by each of the four wheels
   function throwUp(it, moving, dt) {
-    if (moving < .12) return;
+    if (moving < .12 || TOY && it.u <= TARMAC[it.route]) return;   // a model throws nothing up off tarmac
     const p = it.holder.position, u = clamp(it.u, 0, 1), loose = u > TARMAC[it.route], h = it.holder.rotation.y, fx_ = Math.sin(h), fz_ = Math.cos(h);
     const snow = theme.snowline && p.y > theme.snowline - 1, wetRoad = theme.weather === 'rain';
     const colour = snow ? 0xf4f8fc : loose ? (theme.id === 'jungle' || theme.id === 'coast' ? (wetRoad ? 0x6e4a30 : 0xb08a60) : new THREE.Color(theme.dirt).getHex()) : wetRoad ? 0xc9d6de : theme.id === 'salt' ? 0xf4efe2 : 0x9a968e;
@@ -415,11 +432,9 @@ export function createDiorama(canvas, theme) {
 
   const shift = { x: 0, y: 0, tx: 0, ty: 0 };
   // [angle from the car's nose, distance, height, lens, aim height, aim ahead, drift per second]
-  const SHOTS = { open: [2.35, 27, 14, 27, .8, 1.2, .02], dolly: [1.42, 22, 3.6, 27, .9, .6, .055], three: [.62, 22, 9, 27, .9, .4, -.03], wheel: [1.12, 8.5, 1.5, 24, .55, 1.0, .03],
-    river: [.52, 18, 4.2, 26, .8, .8, .04], climb: [2.55, 21, 8.5, 26, 1, .6, -.035], track: [-1.5, 23, 6.5, 27, .9, .4, -.05], wide: [-.75, 31, 16, 27, .8, .8, .025], hero: [.55, 19, 4.6, 25, .9, .3, .045], stop: [1.0, 13, 4.2, 26, .7, .3, .03] };
+  const SHOTS = { open: [2.35, 21, 7, 27, .8, 1.2, .02], dolly: [1.42, 13.5, 1.9, 27, .9, .4, .055], three: [.62, 13.5, 2.9, 27, .9, .3, -.03], wheel: [1.12, 11.5, 1.5, 25, .85, .4, .03],
+    river: [.52, 13.5, 2.6, 26, .8, .4, .04], climb: [2.55, 14, 3.6, 26, 1, .3, -.035], track: [-1.5, 16, 2.5, 27, .9, .2, -.05], wide: [-.75, 23, 7, 27, .9, .8, .025], hero: [.55, 12, 2.1, 25, .9, .2, .045], stop: [1.0, 11, 2.5, 26, .8, .3, .03] };
   let headAtCut = 0, azFix = 0, shotNow = null, shotAge = 0, lensFov = 27; const wasAt = new THREE.Vector3(), pull = new THREE.Vector3(), tmp = new THREE.Vector3();
-  const poseOf = c => ({ p: c.holder.position.clone(), q: c.holder.quaternion.clone(), b: c.model.root.quaternion.clone(), w: c.model.wheels.map(w => [w.pivot.position.y, w.pivot.rotation.y, w.spin.rotation.x]) });
-  const setPose = (c, s) => { if (!s) return; c.holder.position.copy(s.p); c.holder.quaternion.copy(s.q); c.model.root.quaternion.copy(s.b); c.model.wheels.forEach((w, i) => { w.pivot.position.y = s.w[i][0]; w.pivot.rotation.y = s.w[i][1]; w.spin.rotation.x = s.w[i][2]; }); };
   return {
     curves, spawn, place, scene, fx, tie, rope, crossing,
     bend: (curve, u) => Math.abs(bend(curve, u, .5, 5)),
@@ -479,7 +494,7 @@ export function createDiorama(canvas, theme) {
         if (cut) headAtCut = h;                       // the rig holds its bearing while the car steers
         if (!cut) { const moved = tmp.copy(p).sub(wasAt); if (moved.lengthSq() < 9) { camera.position.add(moved); look.add(moved); pull.add(moved); } }   // the rig travels with the model
         wasAt.copy(p);
-        const [az, d, up, fov, aim, ahead, dolly] = S, far = d * (tall ? 1.14 : .8);
+        const [az, d, up, fov, aim, ahead, dolly] = S, far = d * clamp(1.14 / camera.aspect, .62, 1.6);
         if (cut) {
           // score each candidate angle by what stands between the lens and the model, over the whole shot
           const eye = new THREE.Vector3(), line = new THREE.Vector3(), c = new THREE.Vector3();
@@ -543,14 +558,14 @@ export function createDiorama(canvas, theme) {
       for (const c of clouds) c.b.visible = (!focus && camera.position.distanceTo(c.b.position) > 60) || storm > .5;
       for (const s of signs) s.visible = !focus;
       fx.step(dt);
-      { const want_ = focus ? 17 : 85, cam = sun.shadow.camera;
+      { const want_ = focus ? (TOY ? 26 : 17) : 85, cam = sun.shadow.camera;
         if (cam.right !== want_) { Object.assign(cam, { left: -want_, right: want_, top: want_ * (focus ? 1 : .77), bottom: -want_ * (focus ? 1 : .77) }); cam.updateProjectionMatrix(); sun.shadow.normalBias = focus ? (TOY ? .015 : .04) : .4; sun.shadow.bias = focus ? -.0002 : -.0006; if (TOY) sun.shadow.radius = 2.5; }
         const c = focus ? focus.holder.position : ORIGIN; sun.position.set(c.x - 50, c.y + 70, c.z + 35); sun.target.position.copy(c); }
       water.uniforms.dim.value = 1 - Math.max(night * .78, storm * .3);
       rain.visible = storm > .05 && !!focus && !TOY;
       if (rain.visible) { const p = focus.holder.position; drops.forEach((d, i) => { d[1] -= dt * sky[2]; if (d[1] < 0) d[1] += 20; if (theme.weather === 'dust') { d[0] += dt * 14; if (d[0] > 20) d[0] -= 40; } rp.set([p.x + d[0], p.y + d[1], p.z + d[2], p.x + d[0] + sky[3], p.y + d[1] + sky[4], p.z + d[2]], i * 6); }); rainGeo.attributes.position.needsUpdate = true; }
       const dim = Math.max(night, storm * .45);
-      sun.intensity += (((TOY ? 3.4 : 2.3) - dim * (TOY ? 1.6 : 2.12)) - sun.intensity) * k; hemi.intensity += (((TOY ? .45 : .7) - night * (TOY ? .2 : .52)) - hemi.intensity) * k;
+      sun.intensity += (((TOY ? 3.3 : 2.3) - dim * (TOY ? 1.6 : 2.12)) - sun.intensity) * k; hemi.intensity += (((TOY ? .75 : .7) - night * (TOY ? .4 : .52)) - hemi.intensity) * k;
       moon += (night - moon) * k;
       exposure += ((.86 - night * .26) - exposure) * k;
       // on the table it sits in a room; down among it, there's a sky and the distance goes hazy
@@ -559,7 +574,8 @@ export function createDiorama(canvas, theme) {
       scene.background.lerp(night > .5 ? NIGHT : DAY, k);
       if (focus) { scene.fog.color.copy(heaven.horizon).lerp(DUSKFOG, moon).multiplyScalar(1 - storm * .25); scene.fog.near = 34 - storm * 16; scene.fog.far = (theme.flat ? 190 : 120) - storm * 40; }
       else { scene.fog.color.copy(scene.background); scene.fog.near = 300; scene.fog.far = 620; }
-      if (TOY && focus) { scene.fog.near = 90; scene.fog.far = 420; }   // no haze: haze says "real and far away"
+      if (TOY) { if (focus) { scene.fog.color.set(0xb4c9dc).lerp(DUSKFOG, moon).multiplyScalar(1 - storm * .25); scene.fog.near = 40; scene.fog.far = 330; }
+        backdrop.visible = beyond.visible = !!focus; backdrop.position.copy(camera.position); backdrop.material.color.setScalar(1.12 * (1 - moon * .85) * (1 - storm * .35)); }   // a little air between the layers of the set
       beams.update(focus ? focus.holder.position : ORIGIN, camera, focus && !TOY ? shaftStrength * (1 - moon) * (1 - storm * .7) : 0, time);
       lamp.intensity += ((night > .5 && focus ? 150 : 0) - lamp.intensity) * k;
       fill.intensity += ((night > .5 && focus ? 60 : 0) - fill.intensity) * k;
@@ -567,10 +583,7 @@ export function createDiorama(canvas, theme) {
       tick++;
       const draw = !window.__noRender && (!!focus || tick % 2 === 0 || tick < 4);
       // stop-motion: the model is posed twelve times a second; the camera and the picture stay smooth
-      held += dt;
-      if (TOY && focus && (held >= 1 / 12 - 1e-6 || cars.some(c => !c.pose))) { held %= 1 / 12; for (const c of cars) c.pose = poseOf(c); }
-      const live = [];
-      if (TOY && focus && draw) { for (const c of cars) { live.push([c, poseOf(c)]); setPose(c, c.pose); } renderer.shadowMap.needsUpdate = true; pull.lerp(tmp.copy(focus.holder.position).setY(focus.holder.position.y + .7), 1 - Math.exp(-dt * 9)); }
+      if (TOY && focus && draw) { renderer.shadowMap.needsUpdate = true; pull.lerp(tmp.copy(focus.holder.position).setY(focus.holder.position.y + .7), 1 - Math.exp(-dt * 9)); }
       if (draw) {
         const now = performance.now(), gap = now - stamp; stamp = now;
         if (focus && gap < 250) {                       // only judge speed while driving
@@ -583,9 +596,8 @@ export function createDiorama(canvas, theme) {
         const near = !!focus && !noRiver && Math.abs(focus.holder.position.x - riverX(focus.holder.position.z)) < 26;
         still.render(camera, near && !TOY);
         const [, , , , tint, lift, sat] = worldLook(theme);
-        if (TOY && focus) macro(scene, camera, { focus: pull, range: shotNow === SHOTS.wheel ? .9 : 2.1, aperture: shotNow === SHOTS.wide ? .8 : 1.05, exposure: 1.12 - moon * .25 });
+        if (TOY && focus) macro(scene, camera, { focus: pull, range: shotNow === SHOTS.wheel ? .9 : 2.1, aperture: shotNow === SHOTS.wide ? .8 : 1.05, exposure: 1.0 - moon * .25 });
         else lens(scene, camera, { focus: fy, band, exposure: focus ? exposure * .98 : exposure, night: moon, speed: focus && !TOY ? speed : 0, centre: [cx, cy], tint, lift, sat });
-        for (const [c, p] of live) setPose(c, p);
       }
     }
   };

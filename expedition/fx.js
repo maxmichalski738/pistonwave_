@@ -32,6 +32,7 @@ export function effects(scene, water = -.2) {
   }
   const at = (it, x, y, z) => it.holder.localToWorld(new THREE.Vector3(x, y, z));
   function mark(it, w = .28, l = .9, colour = 0x231a14) {                 // tyre and skid marks left on the table
+    if (window.__toy) return;             // the model's tracks are pressed into the road itself
     for (const s of [-1, 1]) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: .45, depthWrite: false }));
       m.position.copy(at(it, s * .75, .05, -1.2)); m.rotation.y = it.holder.rotation.y; scene.add(m); marks.push(m);
@@ -108,7 +109,7 @@ export function effects(scene, water = -.2) {
   const dropGeo = new THREE.SphereGeometry(1, 6, 4), dropMat = new THREE.MeshStandardMaterial({ color: 0xdff4fb, roughness: .05, metalness: .2, transparent: true, opacity: .85, emissive: 0x20333c });
   const spray = [], up = new THREE.Vector3(0, 1, 0);
   function throwDrop(p, v, s) {
-    if (window.__toy) { if (spray.length > 140 || rand() < .55) return; s *= .55; v.multiplyScalar(.6); }        // droplets at the model's own scale
+    if (window.__toy) { if (spray.length > 140 || rand() < .55) return; s *= .38; v.multiplyScalar(.6); dropMat.opacity = .6; }        // droplets at the model's own scale
     if (spray.length > 420) return;
     const m = new THREE.Mesh(dropGeo, dropMat); m.position.copy(p); scene.add(m); spray.push({ m, v, s });
   }

@@ -179,7 +179,7 @@ function drive(dt, r, next, which) {
   if (which) stops.push(askAt(which));
   for (const m of mates) if (m.data.stranded && !m.checked) stops.push(AT[m.data.route][m.data.stranded] + .012);
   const brake = .04, gap = Math.max(0, Math.min(...stops.filter(s => s > u - .001)) - u);
-  top = Math.min(top, Math.sqrt(2 * brake * gap) + .004);
+  top = Math.min(top, Math.sqrt(2 * brake * gap) + .0006);        // brake right down to a standstill, no last-moment snap
   r.v = (r.v || 0) + Math.max(-brake * 1.8 * dt, Math.min(.03 * dt, top - (r.v || 0)));
   return r.v * dt;
 }
@@ -383,7 +383,8 @@ async function renderAccount() {
 const PLACE = u => { const at = AT[run.route], p = SET.places; return u < .15 ? p.town : u < at.ford - .07 ? p[run.route] : u < at.ford + .06 ? p.ford : u < at.dusk - .03 ? p.climb : p.final; };
 function frame(dt) {
   time += dt;
-  for (let i = 0; i < Math.ceil(speed); i++) { const d = dt * speed / Math.ceil(speed); step(d); towing(d); }
+  // the driving is simulated in small fixed slices, so it behaves the same at 20, 60 or 120 frames a second
+  for (let i = 0, n = Math.max(1, Math.ceil(dt * speed * 120 - 1e-6)); i < n; i++) { const d = dt * speed / n; step(d); towing(d); }
   if (run && me) {
     $('#place').textContent = PLACE(me.u); const bar = $('#track i'); if (bar) bar.style.width = me.u * 100 + '%';
     if (run.after > 0 && (run.after -= dt) <= 0) { seal(); }
@@ -415,7 +416,7 @@ let last = performance.now();
 let complained = false;
 if (!window.__manual) (function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.max(0, Math.min(.05, (now - last) / 1000 || 0)); last = now;
+  const dt = Math.max(0, Math.min(.25, (now - last) / 1000 || 0));      // a slow device drops frames but keeps real time last = now;
   try { frame(dt); } catch (e) { if (!complained) { complained = true; console.error(e); } }
 })(last);
 

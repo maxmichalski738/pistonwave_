@@ -1,17 +1,18 @@
 // The route itself: height along each road, the bumps in it, the road surfaces and the river.
 import * as THREE from '/vendor/three.module.js';
 import { roadMaps } from './realism.js';
-import { weathered } from './mini.js';
+import { weathered, grain } from './mini.js';
 
 export const TOWN_END = .2;
 export const TARMAC = { ridge: .2, lake: .52 };
 let flatLand = false;
 export const halfWidth = (route, u) => u < TOWN_END ? 3.1 : u < TOWN_END + .03 ? 3.1 - (u - TOWN_END) / .03 * .8 : 2.3;
-let wet = false;
+let wet = false, heightAt = null;
 let side = -1, soil = {}, crossing = { ridge: .484, lake: .556 };
 // each day's setting says which side of the road to use, what the earth is like and where the water is
-export function setGround(o) { side = o.drive === 'right' ? 1 : -1; soil = { dirt: o.dirt, clay: o.clay }; if (o.crossing) crossing = o.crossing; flatLand = !!o.flat; wet = o.weather === 'rain'; Object.assign(TARMAC, o.allTarmac ? { ridge: 2, lake: 2 } : { ridge: .2, lake: .52 }); }
-export const laneOffset = u => side * (u < TOWN_END ? 1.45 : u < TOWN_END + .035 ? 1.45 * (1 - (u - TOWN_END) / .035) : 0);
+export function setGround(o) { heightAt = o.heightAt || null; side = o.drive === 'right' ? 1 : -1; soil = { dirt: o.dirt, clay: o.clay }; if (o.crossing) crossing = o.crossing; flatLand = !!o.flat; wet = o.weather === 'rain'; Object.assign(TARMAC, o.allTarmac ? { ridge: 2, lake: 2 } : { ridge: .2, lake: .52 }); }
+export const laneOffset = u => { const t = Math.max(0, Math.min(1, (u - TOWN_END + .012) / .06)); return side * 1.45 * (1 - t * t * t * (t * (t * 6 - 15) + 10)); };   // eases out of the lane: no corner in the path
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const sm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // Rolling ground, two wheel ruts, and a few large stones. Everything is long and gentle enough to read
@@ -45,6 +46,12 @@ function surface(kind, rnd) {
     g.fillStyle = '#e9e2c4'; for (let y = 0; y < 512; y += 128) g.fillRect(124, y, 8, 70); g.fillRect(18, 0, 5, 512); g.fillRect(233, 0, 5, 512);
     g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 1.5; for (let i = 0; i < 9; i++) { let x = rnd() * 256, y = rnd() * 512; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 6; k++) g.lineTo(x += rnd() * 24 - 12, y += rnd() * 16); g.stroke(); }
     if (!window.__toy) speck(9, ['rgba(30,28,28,.55)'], 6, 16);
+  } else if (window.__toy) {                        // modelling soil: fine grit and tiny stones, two pressed wheel tracks
+    speck(150, ['rgba(255,225,180,.055)', 'rgba(55,22,8,.07)'], 12, 38);
+    for (const x of [78, 178]) { const gr = g.createLinearGradient(x - 28, 0, x + 28, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.5, 'rgba(60,24,8,.38)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - 28, 0, 56, 512);
+      g.strokeStyle = 'rgba(40,15,5,.2)'; g.lineWidth = 2.4; for (let y = 0; y < 512; y += 8) { g.beginPath(); g.moveTo(x - 11, y); g.lineTo(x, y + 4); g.lineTo(x + 11, y); g.stroke(); } }
+    speck(9000, ['rgba(255,232,196,.2)', 'rgba(45,22,10,.3)', 'rgba(170,135,105,.3)'], .4, 1.5);
+    speck(520, ['#a98e70', '#7f654d', '#bfa888', '#62493a'], .9, 2.4);
   } else {
     speck(260, ['rgba(255,220,170,.10)', 'rgba(60,25,10,.13)'], 8, 30);
     for (const x of [78, 178]) { const gr = g.createLinearGradient(x - 26, 0, x + 26, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.5, kind === 'clay' ? 'rgba(55,12,0,.55)' : 'rgba(70,35,10,.4)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - 26, 0, 52, 512);
@@ -64,9 +71,9 @@ function surface(kind, rnd) {
 // build the road as a strip that follows every bump the wheels follow
 export function roadMesh(scene, route, curve, yAt, bump, keep, rnd) {
   const length = curve.getLength(), steps = Math.ceil(length / .22), across = [-1, -.82, -.62, -.42, -.3, -.2, -.1, 0, .1, .2, .3, .42, .62, .82, 1];
-  const mats = {};
+  const soilTex = window.__toy ? grain(256, 1600, 3.2) : {}, mats = {}, bankMat = weathered(new THREE.MeshStandardMaterial({ color: 0x866240, ...soilTex, roughness: 1, side: THREE.DoubleSide, envMapIntensity: .5 }), [1.2, 1.05, .85]);
   const matFor = kind => { if (mats[kind]) return mats[kind]; const m = new THREE.MeshStandardMaterial({ ...surface(kind, rnd), roughness: 1, envMapIntensity: window.__toy ? .7 : 1.25, alphaTest: .5, polygonOffset: true, polygonOffsetFactor: -2 });
-    if (window.__toy) { m.bumpMap = null; m.color.setScalar(kind === 'tarmac' ? .85 : .68); weathered(m, [1.14, 1.04, .9]); }
+    if (window.__toy) { m.bumpMap = null; m.color.setScalar(kind === 'tarmac' ? .82 : .8); if (kind === 'clay') m.color.setRGB(.78, .95, 1.05); weathered(m, [1.14, 1.04, .9]); }
     return mats[kind] = m; };
   const kindAt = u => u < TARMAC[route] ? 'tarmac' : u > .6 && u < .8 ? 'clay' : 'dirt';
   let cur = null;
@@ -74,6 +81,11 @@ export function roadMesh(scene, route, curve, yAt, bump, keep, rnd) {
     if (!cur || cur.rows < 2) return;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(cur.pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(cur.uv, 2)); g.setIndex(cur.idx); g.computeVertexNormals();
     const m = new THREE.Mesh(g, matFor(cur.kind)); m.receiveShadow = true; scene.add(m);
+    if (window.__toy) {                 // banked soil under both edges, so the road never floats over a ford or a dip
+      const s = new THREE.BufferGeometry(); s.setAttribute('position', new THREE.Float32BufferAttribute(cur.skirt, 3)); const id = [];
+      for (let r = 0; r < cur.rows - 1; r++) for (let e = 0; e < 2; e++) { const a = r * 4 + e * 2, b = a + 4; id.push(a, b, a + 1, a + 1, b, b + 1); }
+      s.setAttribute('uv', new THREE.Float32BufferAttribute(cur.skirtUv, 2)); s.setIndex(id); s.computeVertexNormals(); const bank = new THREE.Mesh(s, bankMat); bank.receiveShadow = true; scene.add(bank);
+    }
   };
   for (let i = 0; i <= steps; i++) {
     const u = i / steps, kind = kindAt(u), p = curve.getPointAt(u), t = curve.getTangentAt(u), draw = keep(p);
@@ -81,10 +93,13 @@ export function roadMesh(scene, route, curve, yAt, bump, keep, rnd) {
     const addRow = c => {
       const half = halfWidth(route, u) + .25;
       for (const a of across) { const lat = a * half, x = p.x - t.z * lat, z = p.z + t.x * lat; c.pos.push(x, yAt(route, u) + bump(u, lat) + .02 - (Math.abs(a) === 1 ? .12 : 0), z); c.uv.push((a + 1) / 2, u * length / 9); }
+      for (const e of [-1, 1]) { const top = yAt(route, u) + bump(u, e * half * .93) - .02; c.skirt.push(p.x - t.z * e * half * .93, top, p.z + t.x * e * half * .93);
+        const ox = p.x - t.z * e * (half + .5), oz = p.z + t.x * e * (half + .5); c.skirt.push(ox, clamp(heightAt(ox, oz) - .06, top - 1.5, top - .04), oz); }
+      for (let k = 0; k < 4; k++) c.skirtUv.push(k % 2 ? .9 : 0, u * length / 1.6);
       if (c.rows) { const n = across.length, b = (c.rows - 1) * n; for (let k = 0; k < n - 1; k++) c.idx.push(b + k, b + k + 1, b + n + k, b + k + 1, b + n + k + 1, b + n + k); }
       c.rows++;
     };
-    if (!cur || cur.kind !== kind) { if (cur) addRow(cur); flush(); cur = { kind, pos: [], uv: [], idx: [], rows: 0 }; }
+    if (!cur || cur.kind !== kind) { if (cur) addRow(cur); flush(); cur = { kind, pos: [], uv: [], idx: [], skirt: [], skirtUv: [], rows: 0 }; }
     addRow(cur);
   }
   flush();

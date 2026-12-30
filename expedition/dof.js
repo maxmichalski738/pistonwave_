@@ -61,10 +61,9 @@ export function macroLens(renderer) {
       vec3 c = mix(sharp * h.rgb, s.rgb, k);
       c = aces(c * exposure);
       float l = dot(c, vec3(0.2126,0.7152,0.0722));
-      c = mix(vec3(l), c, 0.96);
-      c = mix(c*vec3(0.98,1.0,1.04), c*vec3(1.04,1.0,0.95), smoothstep(0.1, 0.7, l));
-      c = pow(c, vec3(1.0/2.2));
-      c *= 1.0 - 0.26 * pow(length((vUv-0.5)*vec2(1.0,0.85))*1.3, 3.0);
+      c = mix(vec3(l), c, 1.07);                                   // neutral white balance, colours left honest
+      c = pow(max(c, vec3(0.0)), vec3(1.0/2.2));
+      c *= 1.0 - 0.14 * pow(length((vUv-0.5)*vec2(1.0,0.85))*1.3, 3.0);
       c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898,78.233)))*43758.5453)-0.5)/255.0;
       gl_FragColor = vec4(c, 1.0);
     }`);
@@ -80,8 +79,9 @@ export function macroLens(renderer) {
     renderer.setRenderTarget(full); renderer.render(scene, camera);
     U.inv.value.copy(camera.projectionMatrixInverse); U.proj.value.copy(camera.projectionMatrix);
     U.focus.value.copy(focus).applyMatrix4(camera.matrixWorldInverse); U.normal.value.set(0, Math.sin(tilt), Math.cos(tilt));
-    U.aperture.value = window.__noDof || sharp ? 0 : aperture; U.range.value = range; U.exposure.value = exposure;
-    U.maxR.value = 15 * hh / 480;
+    const tall = Math.min(1, w / h);              // an upright phone shows far more foreground and sky: keep them readable
+    U.aperture.value = window.__noDof || sharp ? 0 : aperture * (.25 + .75 * tall); U.range.value = range * (2 - tall); U.exposure.value = exposure;
+    U.maxR.value = 15 * Math.min(hh, hw * 1.3) / 480;
     U.map.value = full.texture; draw(occl, ambient); draw(prep, half);
     U.map.value = half.texture; U.texel.value.set(1 / hw, 1 / hh); draw(gather, blur);
     U.map.value = full.texture; draw(finish, null);

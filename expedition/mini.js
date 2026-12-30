@@ -1,6 +1,7 @@
 // Model-railway materials for the tabletop: modelling soil, static grass, ballast, plaster rocks,
 // foam flocking, and tinted casting resin for the river. Everything is generated here.
 import * as THREE from '/vendor/three.module.js';
+import { floraKit } from './flora.js';
 
 let seed = 91; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -48,7 +49,7 @@ let soil_;
 export function groundMaterialMini() {
   soil_ = soil_ || grain(512, 5200, 5);
   const map = soil_.map.clone(), normalMap = soil_.normalMap.clone(); map.repeat.set(2.2, 2.2); normalMap.repeat.set(2.2, 2.2);
-  return weathered(new THREE.MeshStandardMaterial({ vertexColors: true, map, normalMap, normalScale: new THREE.Vector2(1.3, 1.3), roughness: .96, envMapIntensity: .5 }));
+  return weathered(new THREE.MeshStandardMaterial({ vertexColors: true, map, normalMap, normalScale: new THREE.Vector2(.42, .42), roughness: .96, envMapIntensity: .5 }));
 }
 
 function rockGeometry(detail, lumps) {
@@ -99,8 +100,8 @@ function clearable(mat) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 cvEye[6], cvCar[6]; uniform float cvOn;')
       .replace('#include <project_vertex>', `#include <project_vertex>
       if (cvOn > .5) { vec3 o = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-        for (int i = 0; i < 6; i++) { vec3 l = cvCar[i] - cvEye[i]; float len = length(l); l /= len; float t = dot(o - cvEye[i], l);
-          if (t > 0.0 && t < len - 1.2 && length(o - cvEye[i] - l * t) < 2.9 + t * .18) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); break; } } }`);
+        for (int i = 0; i < 6; i++) { vec2 l = cvCar[i].xz - cvEye[i].xz; float len = length(l); l /= len; float t = dot(o.xz - cvEye[i].xz, l);
+          if (t > -3.0 && t < len - 1.6 && length(o.xz - cvEye[i].xz - l * t) < 3.1 + max(t, 0.0) * .2) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); break; } } }`);
   };
   mat.customProgramCacheKey = () => key + '-clear';
   return mat;
@@ -125,7 +126,8 @@ export function scenery({ scene, theme, height, near, samples, free, riverX, noR
   const tuftsN = tile(32), bare = tile(17);
   const roadside = (lo, hi) => { const s = samples[rnd() * samples.length | 0], a = rnd() * 6.283, d = lo + rnd() * (hi - lo); return [s.x + Math.cos(a) * d, s.z + Math.sin(a) * d]; };
   const ground = (x, z, gap) => { if (near(x, z)[0] < gap) return null; const y = height(x, z); if (y < WATER + .25 && (!noRiver && Math.abs(x - riverX(z)) < 4.5 || lake(x, z) < 13)) return null; return y; };
-  const grassCols = [0x6f7d2c, 0x87902f, 0x55692a, 0x9a8a3a, 0x7b8a35];
+  const grassCols = [0x86a32e, 0xa6b23a, 0x6d9130, 0xc2ab50, 0x94ab3c];
+  const kit = floraKit(phone);
 
   // static grass, in patches with bare soil between
   const lush = theme.bare || theme.lava || theme.grid ? .2 : theme.flat && !theme.runway ? .06 : 1;
@@ -136,7 +138,7 @@ export function scenery({ scene, theme, height, near, samples, free, riverX, noR
     const kind = patch > .66 && d > 3.4 && rnd() < .2 ? 2 : rnd() < .5 ? 0 : 1;
     tufts[kind].push({ x, y: y - .02, z, s: (.65 + rnd() * .65) * clamp((d - 2.2) / 2, .45, 1), colour: hue(grassCols[(patch * 23 | 0) % grassCols.length]) }); n++;
   }
-  instances(scene, tuft(30, .17, .17, .007), grassM, tufts[0], false); instances(scene, tuft(22, .25, .15, .008), grassM, tufts[1], false); instances(scene, tuft(16, .55, .13, .012), grassM, tufts[2]);
+  instances(scene, tuft(46, .2, .19, .008), grassM, tufts[0], false); instances(scene, tuft(34, .31, .17, .009), grassM, tufts[1], false); instances(scene, tuft(24, .62, .15, .013), grassM, tufts[2]);
 
   // ballast and grit: banked up along the verges, a little kicked onto the road
   const gravel = [], stoneCols = [0x8d8172, 0xa59580, 0x6e645a, 0xb5a288, 0x7a5c45];
@@ -149,82 +151,101 @@ export function scenery({ scene, theme, height, near, samples, free, riverX, noR
     } }
   instances(scene, rockGeometry(0, 5), grit, gravel);
 
-  // plaster-cast rocks, in little families
-  const rocks = [], small = [];
-  for (let i = 0, n = 0; i < 4000 && n < 150; i++) {
-    const [x, z] = roadside(3.3, 12); const y = ground(x, z, 3.2); if (y === null) continue; n++;
-    const r = .16 + rnd() * rnd() * .75, col = hue([0x91857a, 0x7e7368, 0xa1937f][n % 3]);
-    rocks.push({ x, y: y + r * .2, z, rx: (rnd() - .5) * .6, rz: (rnd() - .5) * .6, sx: r * (1 + rnd() * .5), sy: r * (.55 + rnd() * .45), sz: r, colour: col });
-    for (let j = 0; j < 5; j++) { const rr = r * (.14 + rnd() * .25), a = rnd() * 6.3, x2 = x + Math.cos(a) * r * 1.5, z2 = z + Math.sin(a) * r * 1.5; if (near(x2, z2)[0] > 2.3) small.push({ x: x2, y: height(x2, z2) + rr * .3, z: z2, rx: rnd() * 3, sx: rr, sy: rr * .7, sz: rr, colour: col }); }
+  // plaster-cast rocks with moss on their shoulders, in little families
+  const rocks = [[], [], []], small = [[], []];
+  const stoneTones = [0xa89c8c, 0x948a80, 0xb7a58c, 0x8f9089];
+  for (let i = 0, n = 0; i < 9000 && n < 300 * Q; i++) {
+    const [x, z] = roadside(3.3, 15); const y = ground(x, z, 3.2); if (y === null) continue; n++;
+    const d = near(x, z)[0], r = .18 + rnd() * rnd() * (d > 6 ? 1.5 : .65), col = hue(stoneTones[n % 4]);
+    rocks[n % 3].push({ x, y: y + r * .22, z, rx: (rnd() - .5) * .5, rz: (rnd() - .5) * .5, sx: r * (1 + rnd() * .5), sy: r * (.6 + rnd() * .5), sz: r, colour: col });
+    for (let j = 0; j < 4; j++) { const rr = r * (.12 + rnd() * .22), a = rnd() * 6.3, x2 = x + Math.cos(a) * r * 1.4, z2 = z + Math.sin(a) * r * 1.4; if (near(x2, z2)[0] > 2.4) small[j % 2].push({ x: x2, y: height(x2, z2) + rr * .3, z: z2, rx: rnd() * 3, sx: rr, sy: rr * .75, sz: rr, colour: col }); }
   }
-  instances(scene, rockGeometry(4, 16), rockM, rocks); instances(scene, rockGeometry(2, 9), rockM, small);
+  rocks.forEach((list, i) => instances(scene, kit.rocks[i], kit.rockMat, list));
+  small.forEach((list, i) => instances(scene, kit.pebbles[i], kit.rockMat, list));
   if (!noRiver) {                                              // the riverbed, seen through the resin
-    const bed = [];
-    for (let i = 0; i < 2600 * Q; i++) { const z = -44 + rnd() * 89, x = riverX(z) + (rnd() - .5) * 8.6, s = .06 + rnd() * rnd() * .3, y = height(x, z); if (near(x, z)[0] < 2 && s > .14) continue; bed.push({ x, y: y + s * .3, z, rx: rnd(), sx: s, sy: s * .55, sz: s * 1.2, colour: hue([0x8a7a5e, 0xa8966f, 0x5d5446, 0x9b7f5a][i % 4]) }); }
-    instances(scene, rockGeometry(1, 7), rockM, bed, false);
+    const bed = [[], []];
+    for (let i = 0; i < 5200 * Q; i++) { const z = -44 + rnd() * 89, x = riverX(z) + (rnd() - .5) * 8.6, s = .07 + rnd() * rnd() * .34, y = height(x, z); if (near(x, z)[0] < 2 && s > .14) continue; bed[i % 2].push({ x, y: y + s * .3, z, rx: rnd(), sx: s, sy: s * .55, sz: s * 1.2, colour: hue([0xc2a878, 0xd8c39a, 0x8a7a62, 0xb98a5c, 0x9c9a8c][i % 5]) }); }
+    bed.forEach((list, i) => instances(scene, rockGeometry(1, 7), rockM, list, false));
+    // larger wet boulders along the shore
+    const shore = [];
+    for (let i = 0; i < 90 * Q; i++) { const z = -40 + rnd() * 80, x = riverX(z) + (rnd() > .5 ? 1 : -1) * (3.2 + rnd() * 1.3); if (near(x, z)[0] < 3.2) continue; const r = .18 + rnd() * rnd() * .8; shore.push({ x, y: height(x, z) + r * .2, z, rx: (rnd() - .5) * .4, sx: r * 1.2, sy: r * .7, sz: r, colour: hue(stoneTones[i % 4]) }); }
+    instances(scene, kit.rocks[1], kit.rockMat, shore);
   }
 
-  // foam foliage: undergrowth, bushes, then trees built clump by clump
-  const clumps = [clump(700 * (phone ? .6 : 1) | 0, .062), clump(520 * (phone ? .6 : 1) | 0, .08)];
-  const leaves = [0x3d5c24, 0x52702a, 0x2f4d22, 0x66782c, 0x47652b];
-  const bush = [[], []], weeds = [[], []];
-  for (let i = 0, n = 0; i < 8000 && n < 520 * Q * (lush < .5 ? .25 : 1); i++) {
-    const [x, z] = roadside(3.2, 14); const y = ground(x, z, 3.15); if (y === null) continue; n++;
-    const s = .16 + rnd() * .3, c = leaves[rnd() * 5 | 0];
-    for (let j = 0; j < 3; j++) { const x2 = x + (rnd() - .5) * s * 2.6, z2 = z + (rnd() - .5) * s * 2.6, r = s * (.55 + rnd() * .6); if (near(x2, z2)[0] < 3) continue; bush[j % 2].push({ x: x2, y: height(x2, z2) + r * .45, z: z2, sx: r, sy: r * .78, sz: r, colour: hue(c) }); }
-  }
-  for (let i = 0, n = 0; i < 20000 && n < 2600 * Q * lush; i++) { const [x, z] = roadside(2.6, 8); const y = ground(x, z, 2.55); if (y === null) continue; n++; const s = .05 + rnd() * .09; weeds[n % 2].push({ x, y: y + s * .4, z, s, colour: hue(leaves[rnd() * 5 | 0], .08, .2, .2) }); }
-  instances(scene, clumps[0], leafM, bush[0]); instances(scene, clumps[1], leafM, bush[1]);
-  instances(scene, clump(110, .15), leafM, weeds[0], false); instances(scene, clump(80, .17), leafM, weeds[1], false);
+  // wet stones heaped either side of each ford
+  if (!noRiver) { const ford = [];
+    for (const s of samples) { if (Math.abs(s.x - riverX(s.z)) > 4.6) continue;
+      for (let j = 0; j < 3; j++) { const a = rnd() * 6.283, d = 2.7 + rnd(), x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d; if (near(x, z)[0] < 2.65) continue; const r = .1 + rnd() * rnd() * .42; ford.push({ x, y: Math.max(height(x, z) + r * .3, Math.min(s.y, WATER) - r * .25), z, rx: (rnd() - .5) * .6, sx: r * 1.15, sy: r * .72, sz: r, colour: hue([0xa89c8c, 0x948a80, 0xb7a58c][j]) }); } }
+    instances(scene, kit.pebbles[0], kit.rockMat, ford); }
 
-  const crown = [[], []], trunks = [], limbs = [];
-  const tree = (x, z, s, col) => {
-    const y = height(x, z), h = (2.4 + rnd() * 1.6) * s, lean = (rnd() - .5) * .16;
-    trunks.push({ x, y: y + h * .42, z, rz: lean, sx: s, sy: h * .9, sz: s, colour: hue(0x5a4330) });
-    for (let j = 0, n = 5 + (rnd() * 4 | 0); j < n; j++) {
-      const a = rnd() * 6.283, d = (j ? .35 + rnd() * .85 : 0) * s, cy = y + h * (j ? .72 + rnd() * .4 : 1.12), cx = x - lean * h * .6 + Math.cos(a) * d, cz = z + Math.sin(a) * d, r = (.42 + rnd() * .45) * s;
-      crown[j % 2].push({ x: cx, y: cy, z: cz, sx: r, sy: r * (.68 + rnd() * .2), sz: r, colour: hue(col, .05, .1, .1) });
-      if (j && d > .4) limbs.push({ x: (x + cx) / 2, y: (y + h * .7 + cy) / 2, z: (z + cz) / 2, ry: -a, rz: -Math.atan2(d, cy - y - h * .68), sx: s * .4, sy: Math.hypot(d, cy - y - h * .68), sz: s * .4, colour: hue(0x5a4330) });
-    }
-    if (!window.__toy) solids.push(new THREE.Box3(new THREE.Vector3(x - 1.3 * s, y, z - 1.3 * s), new THREE.Vector3(x + 1.3 * s, y + h * 1.5, z + 1.3 * s)));
+  // ---- planting: ferns and leafy shrubs low down, wire-armature trees behind
+  const plant = (lists, i, x, z, s, sy, colour, lift = 0) => lists[i % lists.length].push({ x, y: height(x, z) + lift, z, sx: s, sy: s * sy, sz: s, colour });
+  const tint = () => new THREE.Color().setHSL(.2 + rnd() * .12, .2 + rnd() * .25, .72 + rnd() * .2);
+  const bush = [[], [], []], ferns = [[], []], weeds = [[], []];
+  const green = lush < .5 ? .25 : 1;
+  for (let i = 0, n = 0; i < 9000 && n < 620 * Q * green; i++) {
+    const [x, z] = roadside(3.5, 15); if (ground(x, z, 3.45) === null) continue; n++;
+    const d = near(x, z)[0]; plant(bush, n, x, z, (.45 + rnd() * .75) * clamp((d - 2.6) / 3, .5, 1.2), .85 + rnd() * .3, tint(), -.05);
+  }
+  for (let i = 0, n = 0; i < 9000 && n < 520 * Q * green; i++) {
+    const [x, z] = roadside(2.9, 9); if (ground(x, z, 2.85) === null) continue; if (bare((x + 90) / 11, (z + 40) / 11) < .42) continue; n++;
+    plant(ferns, n, x, z, .32 + rnd() * .4, 1, tint());
+  }
+  const leaves = [0x6f9234, 0x86a83c, 0x58803a, 0x9aa844, 0x7a9a40];
+  for (let i = 0, n = 0; i < 20000 && n < 1800 * Q * lush; i++) { const [x, z] = roadside(2.6, 8); const y = ground(x, z, 2.55); if (y === null) continue; n++; const s = .05 + rnd() * .09; weeds[n % 2].push({ x, y: y + s * .4, z, s, colour: hue(leaves[rnd() * 5 | 0], .08, .2, .2) }); }
+  bush.forEach((list, i) => instances(scene, kit.shrubs[i].geo, kit.shrubs[i].mat, list));
+  ferns.forEach((list, i) => instances(scene, kit.ferns[i], kit.fernMat, list));
+  instances(scene, clump(70, .16), leafM, weeds[0], false); instances(scene, clump(55, .18), leafM, weeds[1], false);
+
+  const stands = kit.trees.map(() => []);
+  const tree = (x, z, s) => {
+    const y = height(x, z);
+    stands[rnd() * stands.length | 0].push({ x, y: y - .05, z, s, colour: tint() });
+    if (!window.__toy) solids.push(new THREE.Box3(new THREE.Vector3(x - 1.3 * s, y, z - 1.3 * s), new THREE.Vector3(x + 1.3 * s, y + 5 * s, z + 1.3 * s)));
   };
-  for (const [n, x0, x1, z0, z1, , leaf] of theme.forests) for (let i = 0, c = 0; c < n * .8 && i < n * 8; i++) {
-    const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0); if (!free(x, z, 7.6)) continue; c++;
-    tree(x, z, .65 + rnd() * .65, new THREE.Color(leaf).lerp(new THREE.Color(leaves[c % 5]), .55));
+  for (const [n, x0, x1, z0, z1] of theme.forests) for (let i = 0, c = 0; c < n && i < n * 8; i++) {
+    const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0); if (!free(x, z, 7)) continue; c++;
+    tree(x, z, .85 + rnd() * .75);
   }
-  const wood = new THREE.CylinderGeometry(.07, .16, 1, 9, 5), wp = wood.attributes.position, wc = [];
-  for (let i = 0; i < wp.count; i++) { const y = wp.getY(i), a = Math.atan2(wp.getZ(i), wp.getX(i)), k = 1 + Math.sin(a * 5 + y * 9) * .16 + (y < -.4 ? (-.4 - y) * 4 : 0); wp.setX(i, wp.getX(i) * k + Math.sin(y * 7) * .025); wp.setZ(i, wp.getZ(i) * k); const t = .75 + Math.sin(a * 11) * .2; wc.push(t, t, t); }
-  wood.setAttribute('color', new THREE.Float32BufferAttribute(wc, 3)); wood.computeVertexNormals();
-  const bark = clearable(std({})), canopy = leafM.clone(); canopy.onBeforeCompile = leafM.onBeforeCompile; canopy.customProgramCacheKey = leafM.customProgramCacheKey; clearable(canopy);
-  instances(scene, wood, bark, trunks); instances(scene, wood, bark, limbs);
-  instances(scene, clumps[0], canopy, crown[0]); instances(scene, clumps[1], canopy, crown[1]);
+  // copses dotted along the route so there is always something behind the car
+  for (let i = 0, c = 0; c < 230 * lush && i < 6000; i++) {
+    const [x, z] = roadside(7, 22); if (!free(x, z, 6.8) || ground(x, z, 6.8) === null) continue;
+    for (let j = 0, k = 1 + (rnd() * 3 | 0); j < k; j++) { const x2 = x + (rnd() - .5) * 4, z2 = z + (rnd() - .5) * 4; if (free(x2, z2, 6.5)) { tree(x2, z2, .7 + rnd() * .8); c++; } }
+  }
+  const seen = new Set();
+  clearable(kit.bark); clearable(kit.rockMat); kit.shrubs.forEach(b => clearable(b.mat));
+  kit.trees.forEach((t, i) => { if (!seen.has(t.mat)) { seen.add(t.mat); clearable(t.mat); } instances(scene, t.wood, kit.bark, stands[i]); instances(scene, t.leaves, t.mat, stands[i]); });
+  return kit;
 }
 
 // ---------- tinted casting resin ----------
 export function resinMaterial(envMap) {
-  const u = { time: { value: 0 }, dim: { value: 1 }, deep: { value: new THREE.Color(0x14372f) }, shallow: { value: new THREE.Color(0x8a8350) }, mirrorMap: { value: null }, mirrorMatrix: { value: new THREE.Matrix4() }, mirrorOn: { value: 0 }, boats: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) } };
-  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .045, metalness: 0, transparent: true, depthWrite: false, envMap, envMapIntensity: .8, ior: 1.5 });
+  const clear = Math.min(window.innerWidth, window.innerHeight) >= 620;   // real refraction where there is power to spare
+  const u = { time: { value: 0 }, dim: { value: 1 }, deep: { value: new THREE.Color(0x0a5848) }, shallow: { value: new THREE.Color(clear ? 0xd6ecd6 : 0x8a9a70) }, mirrorMap: { value: null }, mirrorMatrix: { value: new THREE.Matrix4() }, mirrorOn: { value: 0 }, boats: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) } };
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .07, metalness: 0, envMap, envMapIntensity: .2, ...(clear ? { transmission: 1, thickness: .22, ior: 1.33 } : { transparent: true, depthWrite: false, ior: 1.5 }) });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float depth; varying float vDepth; varying vec3 vWr;').replace('#include <project_vertex>', '#include <project_vertex>\nvDepth = depth; vWr = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDepth; varying vec3 vWr; uniform float time, dim; uniform vec3 deep, shallow; uniform vec4 boats[4];' + NOISE + `
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDepth; varying vec3 vWr; float pwClear = 1.0; uniform float time, dim; uniform vec3 deep, shallow; uniform vec4 boats[4];' + NOISE + `
       float ripple(vec2 p){ float h = mn(p*1.7 + vec2(0.0,-time*0.9))*0.55 + mn(p*4.3 + vec2(time*0.35,-time*1.5))*0.3 + mn(p*11.0 - vec2(time*0.6,time))*0.15;
         for (int i = 0; i < 4; i++) { vec4 b = boats[i]; if (b.w <= 0.0) continue; vec2 q = p - b.xy, f = vec2(sin(b.z), cos(b.z)); float along = dot(q,f), side = dot(q, vec2(-f.y,f.x));
           float r = length(vec2(side/0.95, along/2.0)); h += b.w * sin(r*13.0 - time*9.0) * exp(-abs(r-1.1)*2.2) * 0.55; }
         return h; }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float d = clamp(vDepth / 1.15, 0.0, 1.0);
+        float d = clamp(vDepth / 1.5, 0.0, 1.0);
         vec3 body = mix(shallow, deep, smoothstep(0.05, 0.9, d));
         float froth = 0.0;
         for (int i = 0; i < 4; i++) { vec4 b = boats[i]; if (b.w <= 0.0) continue; vec2 q = vWr.xz - b.xy, f = vec2(sin(b.z), cos(b.z)); float along = dot(q,f), side = dot(q, vec2(-f.y,f.x));
           float r = length(vec2(side/1.0, along/2.0)); froth += b.w * smoothstep(0.3, 0.0, abs(r - 1.02)) * smoothstep(0.45, 0.85, mn(vWr.xz*7.0 - time*3.0)); }
         froth += smoothstep(0.11, 0.0, vDepth) * smoothstep(0.55, 0.85, mn(vWr.xz*5.0 + time*0.4)) * 0.7;
         diffuseColor.rgb = mix(body, vec3(0.82,0.84,0.8), clamp(froth,0.0,0.85)) * dim;
+        pwClear = (1.0 - 0.7*smoothstep(0.12, 0.8, d)) * (1.0 - clamp(froth,0.0,0.85));
         float clear = mix(0.12, 0.84, smoothstep(0.0, 0.8, d));
         diffuseColor.a = clamp(clear + froth, 0.0, 0.95) * smoothstep(0.0, 0.07, vDepth);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { float e = 0.06; vec2 p = vWr.xz; float a = ripple(p), dx = ripple(p+vec2(e,0.0))-a, dz = ripple(p+vec2(0.0,e))-a;
-          normal = normalize(normal + (viewMatrix * vec4(-dx*0.32, 0.0, -dz*0.32, 0.0)).xyz); }`)
+          normal = normalize(normal + (viewMatrix * vec4(-dx*0.48, 0.0, -dz*0.48, 0.0)).xyz); }`)
+      .replace('#include <transmission_fragment>', THREE.ShaderChunk.transmission_fragment.replace('material.transmission = transmission;', 'material.transmission = transmission * pwClear;'))
       .replace('#include <opaque_fragment>', `
         float fres = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 4.0);
         diffuseColor.a = max(diffuseColor.a, (0.06 + fres*0.9) * smoothstep(0.0, 0.07, vDepth));
