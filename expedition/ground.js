@@ -2,6 +2,7 @@
 import * as THREE from '/vendor/three.module.js';
 import { roadMaps } from './realism.js';
 import { weathered, grain } from './mini.js';
+import { gravelMaps } from './craft.js';
 
 export const TOWN_END = .2;
 export const TARMAC = { ridge: .2, lake: .52 };
@@ -68,8 +69,80 @@ function surface(kind, rnd) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return { map: t, ...maps };
 }
 
+// ---------- the model road: gravel or painted tarmac that melts into the landscape ----------
+function toyRoadMaterial(look, rnd) {
+  const kind = look === 'plain' ? 'tarmac' : look;
+  const base = { tarmac: '#585a5c', dirt: soil.dirt || '#8a6a4c', clay: soil.clay || '#9a5230' }[kind];
+  const maps = kind === 'tarmac' ? gravelMaps('#56585b', { stones: 2600, big: 2.2, contrast: .35 }) : gravelMaps(base, { stones: kind === 'clay' ? 4600 : 6800, big: 6, contrast: .7 });
+  if (kind === 'tarmac') { const g = maps.colour.getContext('2d'), w = maps.colour.width, h = maps.colour.height;
+    g.fillStyle = 'rgba(70,72,76,.72)'; g.fillRect(0, 0, w, h);                      // grey paint brushed over the grit
+    if (look !== 'plain') { g.fillStyle = '#e8e2cc'; for (let y = 0; y < h; y += h / 4) g.fillRect(w / 2 - 7, y, 14, h / 4 * .55); g.fillRect(34, 0, 9, h); g.fillRect(w - 43, 0, 9, h);
+    for (let i = 0; i < 4200; i++) { g.fillStyle = `rgba(70,72,76,${.3 + rnd() * .6})`; g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2.5, 1 + rnd() * 2.5); } }   // wear on the lines
+  } else { const g = maps.colour.getContext('2d'), w = maps.colour.width, h = maps.colour.height;
+    for (const x of [w * .3, w * .7]) { const gr = g.createLinearGradient(x - 55, 0, x + 55, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.5, 'rgba(62,36,18,.36)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - 55, 0, 110, h);
+      g.strokeStyle = 'rgba(45,24,12,.3)'; g.lineWidth = 5; for (let y = 0; y < h; y += 16) { g.beginPath(); g.moveTo(x - 22, y); g.lineTo(x, y + 8); g.lineTo(x + 22, y); g.stroke(); } } }
+  maps.map.needsUpdate = true;
+  const m = new THREE.MeshStandardMaterial({ map: maps.map, normalMap: maps.normalMap, normalScale: new THREE.Vector2(.9, .9), roughness: .93, envMapIntensity: .55, polygonOffset: true, polygonOffsetFactor: kind === 'tarmac' ? -3 : -2 });
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 edge; varying vec3 vEdge; varying vec3 vRw;').replace('#include <project_vertex>', '#include <project_vertex>\nvEdge = edge; vRw = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vEdge; varying vec3 vRw;
+      float eh(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+      float en(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(eh(i),eh(i+vec2(1,0)),f.x), mix(eh(i+vec2(0,1)),eh(i+vec2(1,1)),f.x), f.y); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        // edge.x: metres inside (+) or outside (-) the road proper; edge.y: fade at the ends of a stretch
+        float ragged = (en(vRw.xz*2.3)-0.5)*0.55 + (en(vRw.xz*8.0)-0.5)*0.3 + (en(vRw.xz*24.0)-0.5)*0.16;
+        float cover = vEdge.x + ragged * ${kind === 'tarmac' ? '0.45' : '1.1'};
+        if (vEdge.y + (en(vRw.xz*3.0)-0.5)*0.55 + (en(vRw.xz*13.0)-0.5)*0.3 + (vEdge.y < 0.999 ? (en(vRw.xz*34.0)-0.5)*0.5 : 0.0) < 0.5) discard;
+        // past the road itself it turns into the shoulder: loose silt that thins out into the verge
+        float shoulder = smoothstep(0.06, -0.06, cover);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.19,0.115,0.058) * (0.55 + en(vRw.xz*11.0)*0.6 + en(vRw.xz*47.0)*0.45), shoulder);
+        if (-vEdge.x + ragged*1.3 > 0.95) discard;
+        ${kind === 'tarmac' ? 'if (vEdge.z > 0.5 && shoulder < 0.5) diffuseColor.rgb = texture2D(map, vec2(0.37, vMapUv.y)).rgb;' : ''}
+        float big = en(vRw.xz*0.45); diffuseColor.rgb *= 0.82 + 0.36*big;`);
+  };
+  if (look === 'plain') m.polygonOffsetFactor = -2.5;
+  m.customProgramCacheKey = () => 'pw-toyroad-' + kind;
+  return m;
+}
+function toyRoad(scene, route, curve, yAt, bump, keep, rnd, beside, cross) {
+  const length = curve.getLength(), steps = Math.ceil(length / .2), mats = {}, shared = u => beside && beside(curve.getPointAt(u)), kindAt = u => u < TARMAC[route] ? (route === 'lake' && shared(u) ? 'plain' : 'tarmac') : u > .6 && u < .8 ? 'clay' : 'dirt';
+  const AT = [-1.5, -1.0, -.55, -.2, 0], inner = [-.8, -.6, -.45, -.3, -.18, -.08, 0, .08, .18, .3, .45, .6, .8];
+  const drawn = Array.from({ length: steps + 1 }, (_, i) => keep(curve.getPointAt(i / steps)));
+  const stretch = (kind, i0, i1, fadeIn, fadeOut) => {
+    if (i1 - i0 < 2) return;
+    const pos = [], uv = [], edge = [], idx = []; let n = 0;
+    for (let i = i0; i <= i1; i++) {
+      const u = i / steps, p = curve.getPointAt(u), t = curve.getTangentAt(u), half = halfWidth(route, u) + .15, s = u * length;
+      const across = [...AT.map(o => -half + o), ...inner.map(a => a * half), ...AT.slice().reverse().map(o => half - o)];
+      const run = kind === 'clay' ? 30 : 12, fade = Math.min(fadeIn ? (i - i0) / run : 1, fadeOut ? (i1 - i) / run : 1, 1);
+      for (const lat of across) {
+        const x = p.x - t.z * lat, z = p.z + t.x * lat, inside = half - Math.abs(lat), road = yAt(route, u) + bump(u, clamp(lat, -half, half)) + .02 + (kind === 'tarmac' ? .008 : kind === 'clay' ? .005 : kind === 'plain' ? .002 : 0);
+        const out = clamp(-inside / 1.4, 0, 1), y = inside >= 0 ? road : road + (heightAt(x, z) + .015 - road) * (out * out * (3 - 2 * out));
+        pos.push(x, y, z); uv.push(clamp(lat / (half * 2) + .5, .002, .998), s / 9); edge.push(inside, fade, kind === 'tarmac' && cross && cross(x, z) ? 1 : 0);
+      }
+      const w = across.length; if (i > i0) { const b = (n - 1) * w; for (let k = 0; k < w - 1; k++) idx.push(b + k, b + k + 1, b + w + k, b + k + 1, b + w + k + 1, b + w + k); }
+      n++;
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('edge', new THREE.Float32BufferAttribute(edge, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mats[kind] || (mats[kind] = toyRoadMaterial(kind, rnd))); m.receiveShadow = true; m.renderOrder = kind === 'tarmac' || kind === 'plain' ? 1 : 0; scene.add(m);
+  };
+  // each stretch of one surface runs a little way under the next, and breaks up raggedly where they meet
+  let i = 0;
+  while (i <= steps) {
+    if (!drawn[i]) { i++; continue; }
+    const kind = kindAt(i / steps); let j = i; while (j < steps && drawn[j + 1] && kindAt((j + 1) / steps) === kind) j++;
+    const before = i > 0 && drawn[i - 1], after = j < steps && drawn[j + 1], lap = 12;
+    if (kind === 'tarmac' || kind === 'plain') stretch(kind, i, Math.min(steps, j + lap), !before && i > 0, j < steps);
+    else if (kind === 'clay') stretch(kind, Math.max(0, i - 16), Math.min(steps, j + 16), true, true);        // scattered over the dirt, so there is no hard join
+    else stretch(kind, Math.max(0, i - (before ? 2 : lap)), Math.min(steps, j + (after ? 2 : lap)), !before, !after);
+    i = j + 1;
+  }
+}
+
 // build the road as a strip that follows every bump the wheels follow
-export function roadMesh(scene, route, curve, yAt, bump, keep, rnd) {
+export function roadMesh(scene, route, curve, yAt, bump, keep, rnd, beside, cross) {
+  if (window.__toy) return toyRoad(scene, route, curve, yAt, bump, keep, rnd, beside, cross);
   const length = curve.getLength(), steps = Math.ceil(length / .22), across = [-1, -.82, -.62, -.42, -.3, -.2, -.1, 0, .1, .2, .3, .42, .62, .82, 1];
   const soilTex = window.__toy ? grain(256, 1600, 3.2) : {}, mats = {}, bankMat = weathered(new THREE.MeshStandardMaterial({ color: 0x866240, ...soilTex, roughness: 1, side: THREE.DoubleSide, envMapIntensity: .5 }), [1.2, 1.05, .85]);
   const matFor = kind => { if (mats[kind]) return mats[kind]; const m = new THREE.MeshStandardMaterial({ ...surface(kind, rnd), roughness: 1, envMapIntensity: window.__toy ? .7 : 1.25, alphaTest: .5, polygonOffset: true, polygonOffsetFactor: -2 });

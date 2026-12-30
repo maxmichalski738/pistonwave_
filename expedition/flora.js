@@ -233,10 +233,9 @@ export function farLand({ x0, x1, z0, z1, height, colourAt, kit }) {
     const out = 2 + Math.pow(rnd(), 1.4) * 120, [x, y, z] = at(rnd() * N, out); if (fbm(x * .045, 8, z * .045) < .44) continue;
     spots.push([x, y, z, .7 + rnd() * .9, out]);
   }
-  const far = shrub(.5);
-  kit.trees.slice(0, 4).forEach((t, k) => {
+    kit.trees.slice(0, 4).forEach((t, k) => {
     const near = spots.filter((s, i) => i % 4 === k && s[4] < 22), rest = spots.filter((s, i) => i % 4 === k && s[4] >= 22);
-    for (const [list, geo, mat, scale, lift] of [[near, t.wood, kit.bark, 1, 0], [near, t.leaves, t.mat, 1, 0], [rest, far, t.mat, 3.1, -.4]]) {
+    for (const [list, geo, mat, scale, lift] of [[near, t.wood, kit.bark, 1, 0], [near, t.leaves, t.mat, 1, 0], [rest, kit.shrubs[k % 3].geo, t.mat, 3.1, -.4]]) {
       if (!list.length) continue; const inst = new THREE.InstancedMesh(geo, mat, list.length);
       list.forEach(([x, y, z, s], i) => inst.setMatrixAt(i, m.compose(V(x, y + lift, z), q.setFromAxisAngle(up, x * 7 + z), V(s * scale, s * scale * (scale > 1 ? 1.15 : 1), s * scale))));
       inst.computeBoundingSphere(); group.add(inst);

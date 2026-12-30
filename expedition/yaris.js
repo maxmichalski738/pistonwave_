@@ -21,7 +21,7 @@ const AXF = 1.1325, AXR = -1.3275, R = .301, TRACK = .735;
 
 // enamel paint: a lacquer coat over a faintly pearly base, with a little road dust low down
 function enamel(colour, dusty = true) {
-  const m = new THREE.MeshPhysicalMaterial({ color: colour, metalness: .38, roughness: .27, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: .95 });
+  const m = new THREE.MeshPhysicalMaterial({ color: colour, metalness: .5, roughness: .17, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 1.15 });
   if (!dusty) return m;
   m.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
@@ -34,7 +34,7 @@ float yn(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
       .replace('#include <color_fragment>', `#include <color_fragment>
 float spray = yn(vAt*7.0)*0.6 + yn(vAt*23.0)*0.4;
 float dust = smoothstep(0.62, 0.24, vAt.y + (spray-0.5)*0.3) * (0.5 + 0.5*yn(vAt*61.0));
-dust = clamp(dust, 0.0, 0.34);
+dust = clamp(dust, 0.0, 0.16);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.25,0.16,0.085), dust);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor + (yn(vAt*90.0)-0.5)*0.07, 0.75, dust);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= (1.0-dust);')

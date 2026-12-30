@@ -1,6 +1,7 @@
 // Breakdowns you can see: bonnets fly up, wheels come off, water sprays, the driver gets out.
 import * as THREE from '/vendor/three.module.js';
 import * as T from './toys.js';
+import { puffGeometry, smokeMaterials } from './craft.js';
 
 function puffTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
@@ -18,14 +19,15 @@ function word(text, fill) {                         // a sound-effect sticker, l
 }
 
 export function effects(scene, water = -.2) {
-  const tex = puffTexture(), bits = [], marks = [], chunk = new THREE.IcosahedronGeometry(1, 0);
+  const tex = puffTexture(), bits = [], marks = [], chunk = new THREE.IcosahedronGeometry(1, 0), tuft = window.__toy ? puffGeometry() : null;
   let jobs = [];
   const rand = Math.random;
   function puff(p, color, n, { up = 2, out = 1, size = .5, life = 1, grow = 1, gravity = 0, solid = false, glow = false } = {}) {
     const fade = window.__toy && !solid ? .4 : 1;
     if (window.__toy) { size *= .42; up *= .6; out *= .6; }             // wisps and grit at model scale
     for (let i = 0; i < n; i++) {
-      const m = solid ? new THREE.Mesh(chunk, new THREE.MeshStandardMaterial({ color, roughness: .5, transparent: true, emissive: glow ? color : 0 })) : new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color, transparent: true, depthWrite: false, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending, rotation: rand() * 6 }));
+      const wool = window.__toy && !solid && !glow; if (wool) size *= .45;
+      const m = wool ? new THREE.Mesh(tuft, smokeMaterials().map(x => (x.color.set(color), x))) : solid ? new THREE.Mesh(chunk, new THREE.MeshStandardMaterial({ color, roughness: .5, transparent: true, emissive: glow ? color : 0 })) : new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color, transparent: true, depthWrite: false, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending, rotation: rand() * 6 }));
       m.position.copy(p).add(new THREE.Vector3((rand() - .5) * .5, rand() * .3, (rand() - .5) * .5)); const s = size * (.6 + rand() * .8); m.scale.setScalar(s);
       scene.add(m); bits.push({ m, s, life: life * (.7 + rand() * .6), age: 0, grow, gravity, fade, v: new THREE.Vector3((rand() - .5) * out * 2, up * (.5 + rand()), (rand() - .5) * out * 2) });
     }
@@ -50,6 +52,7 @@ export function effects(scene, water = -.2) {
       ray.set(from, target.sub(from).normalize()); const h = ray.intersectObjects(solid, false)[0]; if (!h) continue;
       const m = new THREE.Mesh(chunk, T.matte(colour)); m.userData.mud = true;
       model.chassis.add(m); m.position.copy(model.chassis.worldToLocal(h.point.clone())); const s = (.04 + rand() * .09) * (window.__toy ? .4 : 1); m.scale.set(s, s * .6, s); m.lookAt(from);
+      if (window.__toy) { m.scale.set(s * 1.7, s * 1.3, s * .12); m.lookAt(h.point.clone().add(h.face.normal.clone().transformDirection(h.object.matrixWorld))); }
     }
   }
   function sticker(it, text, fill) {
@@ -151,7 +154,9 @@ export function effects(scene, water = -.2) {
     step(dt) {
       stepSpray(dt);
       jobs = jobs.filter(j => { if (j.run(dt)) return true; j.end(); return false; });
-      for (let i = bits.length - 1; i >= 0; i--) { const b = bits[i]; b.age += dt; b.v.y -= b.gravity * dt; b.m.position.addScaledVector(b.v, dt); b.m.scale.setScalar(Math.max(.01, b.s * (1 + b.grow * b.age))); b.m.material.opacity = Math.max(0, 1 - b.age / b.life) * b.fade; if (b.age > b.life) { scene.remove(b.m); b.m.material.dispose(); bits.splice(i, 1); } }
+      for (let i = bits.length - 1; i >= 0; i--) { const b = bits[i]; b.age += dt; b.v.y -= b.gravity * dt; b.m.position.addScaledVector(b.v, dt); b.m.scale.setScalar(Math.max(.01, b.s * (1 + b.grow * b.age))); const left = Math.max(0, 1 - b.age / b.life);
+        if (Array.isArray(b.m.material)) b.m.scale.multiplyScalar(Math.min(1, left * 2.5)); else b.m.material.opacity = left * b.fade;      // wool shrinks away, it never goes see-through
+        if (b.age > b.life) { scene.remove(b.m); [].concat(b.m.material).forEach(x => x.dispose()); bits.splice(i, 1); } }
     }
   };
 }
