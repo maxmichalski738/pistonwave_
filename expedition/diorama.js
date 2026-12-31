@@ -6,6 +6,7 @@ import { dress, cargo } from './landmarks.js';
 import { makeSky, groundMaterial, contact, contacts, spray, shafts, mirror, look as worldLook } from './realism.js';
 import { tiltShift } from './lens.js';
 import { effects } from './fx.js';
+import { finale } from './finale.js';
 import { TARMAC, makeBumps, roadMesh, waterMaterial, riverMesh, lakeMesh, halfWidth, laneOffset, setGround } from './ground.js';
 
 const V = (x, z) => new THREE.Vector3(x, 0, z);
@@ -81,11 +82,14 @@ export function createDiorama(canvas, theme) {
   };
   const lake = theme.id === 'jungle' ? (x, z) => Math.hypot((x + 15) / 1.25, z - 24) : () => 99;
   const noise = (x, z) => Math.sin(x * 1.3 + Math.sin(z * .9) * 2) * Math.sin(z * 1.1 + Math.sin(x * .7) * 2);
+  // where the drive ends: the ground is levelled there for the finish
+  const endAt = curves.ridge.getPointAt(1), endDir = curves.ridge.getTangentAt(1), endY = yAt('ridge', 1), show = { x: endAt.x + endDir.x * 8, z: endAt.z + endDir.z * 8 };
   function height(x, z) {
     let h = raw(x, z) + noise(x, z) * .12;
     const l = lake(x, z); if (l < 13) h = THREE.MathUtils.lerp(-2.2, h, smooth(8, 13, l));
     const rv = Math.abs(x - riverX(z));
     if (rv < half + 3) h = Math.max(h, THREE.MathUtils.lerp(WATER + .5, h, smooth(half, half + 3, rv)));
+    h = THREE.MathUtils.lerp(endY - .25, h, smooth(10, 19, Math.hypot(x - show.x, z - show.z)));
     const [d, y] = near(x, z); if (d < 9) h = THREE.MathUtils.lerp(y - .3, h, smooth(3.3, 8.5, d));
     if (rv < half) h = Math.min(h, THREE.MathUtils.lerp(WATER - 1.1, h, smooth(half - 1.8, half, rv)));
     return h;
@@ -159,7 +163,9 @@ export function createDiorama(canvas, theme) {
   }
 
   // trees, rocks, buildings
-  const free = (x, z, gap) => near(x, z)[0] > gap && lake(x, z) > 13 && Math.abs(x - riverX(z)) > 4;
+  // the finishing straight is kept clear, so nothing stands between the camera and the arrival
+  const stage = { x: endAt.x - endDir.x * 2, z: endAt.z - endDir.z * 2 };
+  const free = (x, z, gap) => Math.hypot(x - show.x, z - show.z) > 9 && Math.hypot(x - stage.x, z - stage.z) > 15 && near(x, z)[0] > gap && lake(x, z) > 13 && Math.abs(x - riverX(z)) > 4;
   const leafy = (list, n = 9) => { const out = []; for (const [x, y, z, r] of list) { out.push([x, y, z, r * .86]); for (let i = 0; i < n; i++) { const a = rnd() * 6.3, b = Math.acos(rnd() * 2 - 1); out.push([x + Math.sin(b) * Math.cos(a) * r * .92, y + Math.cos(b) * r * .8, z + Math.sin(b) * Math.sin(a) * r * .92, r * (.2 + rnd() * .16)]); } } return out; };
   // foam trees: each crown is a clump of blobs, the way model-railway trees are made
   const blob = (list) => { const parts = leafy(list).map(([x, y, z, r]) => new THREE.IcosahedronGeometry(r, r > .5 ? 1 : 0).translate(x, y, z)); const n = parts.reduce((a, g) => a + g.attributes.position.count, 0), pos = new Float32Array(n * 3); let i = 0; for (const g of parts) { const p = g.attributes.position; for (let k = 0; k < p.count; k++) pos.set([p.getX(k) + (rnd() - .5) * .22, p.getY(k) + (rnd() - .5) * .22, p.getZ(k) + (rnd() - .5) * .22], i + k * 3); i += p.count * 3; } const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.computeVertexNormals(); return out; };
@@ -232,10 +238,6 @@ export function createDiorama(canvas, theme) {
   const clouds = [];
   for (const [x, y, z, k] of [[-42, 17, -20, 1.3], [8, 19, -30, 1], [40, 21, 10, 1.6]]) { const g = new THREE.Group(); for (let i = 0; i < 9; i++) T.put(g, new THREE.IcosahedronGeometry(1.4 + rnd() * 1.4, 1), T.matte(0xf6f3ec), (i - 4) * 1.25, rnd() * 1.4, rnd() * 2.4 - 1.2); g.children.forEach(c => c.castShadow = false); const b = T.bake(g); b.children.forEach(c => c.castShadow = false); b.position.set(x, y, z); b.scale.setScalar(k * .8); scene.add(b); clouds.push({ b, x }); }
 
-  // the spring
-  const end = samples.filter(s => s.k === 'ridge').at(-1);
-  if (theme.id === 'jungle') { const pool = add(new THREE.CircleGeometry(2.2, 24), water, 61.5, end.y + .2, -25, false); pool.rotation.x = -Math.PI / 2; }
-  for (let i = 0; theme.id === 'jungle' && i < 11; i++) add(new THREE.DodecahedronGeometry(.55, 0), mat(0x776c60), 61.5 + Math.cos(i * .57) * 2.3, end.y + .3, -25 + Math.sin(i * .57) * 2.3);
 
   // paper flags naming each place
   const signs = [];
@@ -255,12 +257,14 @@ export function createDiorama(canvas, theme) {
   // nothing solid may stand where a car will drive
   { const lanes = []; for (const k of ['ridge', 'lake']) { const cv = curves[k]; for (let i = 0; i <= 900; i++) { const u = i / 900, p = cv.getPointAt(u), t = cv.getTangentAt(u), l = laneOffset(u); lanes.push([p.x - t.z * l, p.z + t.x * l]); } }
     fixed.updateMatrixWorld(true);
-    for (const o of [...fixed.children]) { const b = new THREE.Box3().setFromObject(o); if (lanes.some(([x, z]) => Math.hypot(Math.max(b.min.x - x, 0, x - b.max.x), Math.max(b.min.z - z, 0, z - b.max.z)) < 1.15)) fixed.remove(o); } }
+    for (const o of [...fixed.children]) { const b = new THREE.Box3().setFromObject(o); const clear = (p, r) => Math.hypot(Math.max(b.min.x - p.x, 0, p.x - b.max.x), Math.max(b.min.z - p.z, 0, p.z - b.max.z)) < r;
+    if ((b.max.y > endY + 1 && b.max.x - b.min.x < 30 && (clear(show, 7) || clear(stage, 14))) || lanes.some(([x, z]) => Math.hypot(Math.max(b.min.x - x, 0, x - b.max.x), Math.max(b.min.z - z, 0, z - b.max.z)) < 1.15)) fixed.remove(o); } }
   // remember how tall everything is, so the camera can look over it rather than through it
   const solids = fixed.children.map(o => new THREE.Box3().setFromObject(o)).filter(b => b.max.y - b.min.y > .9);
   { const shade = contacts(fixed.children, height); shade.userData.set = true; scene.add(shade); }
   { const baked = T.bake(fixed); baked.userData.set = true; baked.position.set(0, 0, 0); scene.add(baked); }
 
+  const party = finale(scene, theme, theme.goal, curves.ridge, endY);
   function vehicles() {
     const [a, b, c] = theme.traffic;
     return [T.minibus(a[0], a[1]), theme.bikes ? T.boda() : T.minibus(b[0], b[1]), T.bus(b[0], b[1]), T.minibus(c[0], c[1]), theme.bikes ? T.boda(0x2c8a4a) : T.truck(c[1], theme.id === 'jungle'), T.truck(a[1], theme.id === 'jungle')];
@@ -274,12 +278,12 @@ export function createDiorama(canvas, theme) {
   const cars = [];
   function spawn(car, colour, tag, load) {
     const m = makeCar(car, colour); m.root.traverse(o => { o.castShadow = true; });
-    const stuff = cargo(load); if (stuff) { const b = new THREE.Box3().setFromObject(m.root); stuff.position.set(0, b.max.y, (b.max.z + b.min.z) / 2 - .25); stuff.scale.setScalar(.9); m.root.add(stuff); }
+    const stuff = cargo(load), rides = stuff && load !== 'floats' ? stuff : null; if (stuff) { const b = new THREE.Box3().setFromObject(m.root); stuff.position.set(0, b.max.y, (b.max.z + b.min.z) / 2 - .25); stuff.scale.setScalar(.9); m.root.add(stuff); }
     const holder = new THREE.Group(); holder.add(m.root); holder.scale.setScalar(.9); scene.add(holder);
     { const under = contact(2.9, 5.6); under.position.y = .05; holder.add(under); }
     let label = null;
     if (tag) { const c = document.createElement('canvas'); c.width = 256; c.height = 80; const g = c.getContext('2d'); g.fillStyle = tag === 'YOU' ? '#ff4d1c' : '#1743d6'; g.beginPath(); g.roundRect(4, 4, 248, 72, 36); g.fill(); g.lineWidth = 6; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.font = 'italic 900 48px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(tag, 128, 42, 240); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; label = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); label.scale.set(2.0, .62, 1); label.position.y = 3.2; holder.add(label); }
-    const it = { holder, model: m, label, u: 0, side: 0, sink: 0, spin: 0, sag: 0, hop: 0, whirl: 0, bob: false, curve: curves.ridge, route: 'ridge', phys: null };
+    const it = { holder, model: m, cargo: rides, label, u: 0, side: 0, sink: 0, spin: 0, sag: 0, hop: 0, whirl: 0, bob: false, curve: curves.ridge, route: 'ridge', phys: null };
     cars.push(it); return it;
   }
   // a driver never holds a perfectly straight line: a gentle wander, only clear of town and its traffic
@@ -391,6 +395,7 @@ export function createDiorama(canvas, theme) {
   const shift = { x: 0, y: 0, tx: 0, ty: 0 };
   return {
     curves, spawn, place, scene, fx, tie, rope, crossing,
+    celebrate(it) { party.start(it.cargo); it.cargo = null; if (it.label) it.label.visible = false; },
     bend: (curve, u) => Math.abs(bend(curve, u, .5, 5)),
     // everything solid and where it is, so it can be checked that nothing stands in the road
     survey: () => ({ fixed: fixed.children.map(o => { const b = new THREE.Box3().setFromObject(o); return [b.min.x, b.min.z, b.max.x, b.max.z]; }), traffic: traffic.map(t => [t.position.x, t.position.z]), WATER }),
@@ -420,12 +425,19 @@ export function createDiorama(canvas, theme) {
     },
     weather(s, n) { storm = s; night = n; },
     remove(it) { fx.recover(it); scene.remove(it.holder); cars.splice(cars.indexOf(it), 1); },
-    clear() { fx.reset(); for (const c of [...cars]) this.remove(c); rope.visible = false; this.weather(0, 0); },
+    clear() { party.reset(); fx.reset(); for (const c of [...cars]) this.remove(c); rope.visible = false; this.weather(0, 0); },
     // focus = a car to follow, or null for the whole table; close = push in for a breakdown
     frame(dt, time, focus, close = false) {
       const k = 1 - Math.exp(-dt * 2.4), tall = camera.aspect < 1;
       let band = .1, fy = .5;
-      if (focus) {
+      party.step(dt);
+      if (focus && party.on) {
+        // the arrival: stand back and to one side, with the car and what it came for both in shot
+        const t = party.tangent, sd = party.side, mid = party.end.clone().addScaledVector(t, 5), far = tall ? 1.25 : 1;
+        const swing = .2 + Math.sin(time * .35) * .12;
+        want.copy(mid).addScaledVector(t, -20 * Math.cos(swing) * far).addScaledVector(sd, 20 * Math.sin(swing) * far); want.y = party.end.y + 9 * far;
+        look.lerp(new THREE.Vector3(mid.x, party.end.y + 2.6, mid.z), 1 - Math.exp(-dt * 3)); band = .34; fy = .5;
+      } else if (focus) {
         const p = focus.holder.position, h = focus.holder.rotation.y - (focus.spin || 0);
         // a chase car just behind, drifting from one rear quarter to the other
         const a = h + (close ? .95 : Math.PI - .42 + Math.sin(time * .17) * .55), dist = (close ? 10.5 : 11.5) * (tall ? 1.5 : 1);

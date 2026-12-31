@@ -128,6 +128,19 @@ export function effects(scene, water = -.2) {
   }
   return {
     puff, mark, muddy, splash, wade,
+    // something goes wrong on the move: show it, and let the car carry on
+    passing(it, kind, { bad }) {
+      const fume = (colour, seconds) => { let t = 0, acc = 0; jobs.push({ it, run(dt) { t += dt; acc += dt; if (acc > .08) { acc = 0; puff(at(it, 0, it.model.spec.h * .7, it.model.spec.len * .3), colour, 1, { up: 2.2, out: .4, size: .4, life: 1.3, grow: 1.3 }); } return t < seconds; }, end() {} }); };
+      if (kind === 'overheat') { sticker(it, 'PSSSHT!', '#1656c4'); fume(bad ? 0x4a4644 : 0xffffff, 2.6); }
+      if (kind === 'wheel') { sticker(it, 'BANG!', '#d8262c'); it.hop = 1; puff(it.holder.position, 0xc08a5e, 16, { up: 1.5, out: 3, size: 1, life: 1.2 }); }
+      if (kind === 'stuck') { sticker(it, 'SPLOOSH!', '#1697c9'); splash(it, true); if (bad) fume(0xffffff, 2); }
+      if (kind === 'splash') { sticker(it, 'SPLASH!', '#1697c9'); splash(it, false); }
+      if (kind === 'slide') { sticker(it, 'SKRRRT!', '#f08a12'); it.whirl = 1; muddy(it, 90); }
+      if (kind === 'mud') { sticker(it, 'SQUELCH!', '#8a4a24'); muddy(it, 60); puff(it.holder.position, 0x8a3f1e, 30, { up: 4, out: 2.5, size: .14, life: 1, gravity: 13, solid: true }); }
+      if (kind === 'scrape') { sticker(it, 'CRUNCH!', '#6b4a2f'); puff(it.holder.position, 0xffb327, 34, { up: 2, out: 3.5, size: .08, life: .7, gravity: 14, solid: true, glow: true }); it.hop = 1; }
+      if (kind === 'dark') { sticker(it, bad ? 'CLONK!' : 'CLINK.', '#5b2d8c'); if (bad) fume(0x8b8785, 2); }
+      if (kind === 'go') puff(it.holder.position, 0xb98d5e, 8, { up: 1, out: 2, size: .9, life: 1 });
+    },
     breakdown(it, kind, { saved, bad }) {
       const s = it.model.spec;
       if (kind === 'overheat') { sticker(it, 'PSSSHT!', '#1656c4'); bonnet(it); smoke(it, bad ? 0x4a4644 : 0xffffff, s.len * .32, bad); driver(it); hazards(it); }

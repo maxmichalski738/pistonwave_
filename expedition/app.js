@@ -28,7 +28,7 @@ const PRETEND = [
 ];
 
 setExpedition(DAY);
-const model = createDiorama($('#view'), SET);
+const model = createDiorama($('#view'), { ...SET, goal: DAY.goal });
 // the story beats sit where this day's roads actually meet the water
 for (const k of ['ridge', 'lake']) { const ford = model.crossing[k], dusk = Math.min(.82, Math.max(ford + .25, .76)); Object.assign(AT[k], { ford, climb: ford + .145, dusk, forest: Math.min(.92, dusk + .1) }); }
 let time = 0, run = null, me = null, mates = [], speed = 1, store = null, screen = 'brief';
@@ -95,7 +95,16 @@ async function layout() {                 // what's on the table before you set 
 }
 
 // ---------- driving ----------
-function caption(text) { $('#caption').hidden = !text; $('#caption').textContent = text || ''; }
+let waiting = [], reading = 0;
+function words(text) { $('#caption').hidden = !text; $('#caption').textContent = text || ''; reading = text ? 3.4 : 0; }
+function caption(text) { waiting = []; words(text); }
+// a line said on the move queues behind the one still being read
+function remark(text) { if (reading > .6) waiting.push(text); else words(text); }
+function captions(dt) {
+  if (reading <= 0) return;
+  reading -= dt;
+  if (reading <= 0) words(waiting.shift() || ''); else if (waiting.length) reading = Math.min(reading, 2.4);
+}
 function meter(v) { $('#pct').textContent = v + '%'; const i = $('#gauge i'); i.style.width = v + '%'; i.style.background = v >= 70 ? '#007a70' : v >= 35 ? '#f08a12' : '#d8262c'; }
 const storyNow = () => simulate(run.car, run.route, run.kit, run.calls);
 
@@ -135,7 +144,7 @@ $('#go').onclick = async () => {
   } catch (e) { console.warn(e); go.disabled = false; go.textContent = 'There is no connection, so try again'; return; }
   finally { leaving = false; }
   go.disabled = false; go.textContent = 'Set off';
-  run = { car: pick.car, route: pick.route, kit: pick.kit, calls: {}, i: 0, hold: 2, ev: null, done: false, rescued: [] };
+  run = { car: pick.car, route: pick.route, kit: pick.kit, calls: {}, i: 0, hold: .8, ev: null, done: false, rescued: [] };
   run.story = storyNow();
   model.clear(); mates = []; for (const m of others) addMate(m, spot(m));
   me = model.spawn(run.car, nationColour(run.car), 'YOU', DAY.cargo); Object.assign(me, { curve: model.curves[run.route], route: run.route }); model.place(me);
@@ -147,9 +156,10 @@ $('#go').onclick = async () => {
 
 function ask(which) {
   const c = CALLS[which]; run.asking = which;
+  const missed = [reading > 1 ? $('#caption').textContent : '', ...waiting].filter(Boolean).slice(-2);
   caption(''); $('#controls').hidden = true;
   $('#call').hidden = false;
-  $('#call').innerHTML = `<h2 id="callTitle">${c.title}</h2><p>${c.text}</p><div class="opts">${c.options.map(([v, l, d]) => `<button data-v="${v}">${l}<span>${d}</span></button>`).join('')}</div>`;
+  $('#call').innerHTML = `${missed.map(t => `<p class="ago">${esc(t)}</p>`).join('')}<h2 id="callTitle">${c.title}</h2><p>${c.text}</p><div class="opts">${c.options.map(([v, l, d]) => `<button data-v="${v}">${l}<span>${d}</span></button>`).join('')}</div>`;
   $('#call button').focus();
 }
 $('#call').onclick = e => {
@@ -157,7 +167,7 @@ $('#call').onclick = e => {
   const which = run.asking; run.asking = null; run.calls[which] = b.dataset.v;
   run.story = storyNow();                    // earlier events come out exactly the same
   $('#call').hidden = true; $('#controls').hidden = false;
-  run.hold = 1.6; run.ev = null;
+  run.hold = .3; run.ev = null;
   caption({ ...Object.fromEntries(SET.options.map(o => [o[0], o[3]])), push: 'The headlights are on and off you go.', camp: 'Seats down, windows up. Something snuffles about all night.' }[b.dataset.v]);
   if (b.dataset.v === 'camp') run.hold = 3;
 };
@@ -174,9 +184,8 @@ function drive(dt, r, next, which) {
   else if (u >= at.forest) top *= .76;                       // forest track
   top /= 1 + model.bend(me.curve, u) * 5;                    // ease off for bends
   const stops = [1];
-  if (next && !(which && next.at >= askAt(which))) stops.push(next.at);
+  if (r.story.stranded && !which) stops.push(r.story.events.at(-1).at);   // the one that finishes the car off
   if (which) stops.push(askAt(which));
-  for (const m of mates) if (m.data.stranded && !m.checked) stops.push(AT[m.data.route][m.data.stranded] + .012);
   const brake = .04, gap = Math.max(0, Math.min(...stops.filter(s => s > u - .001)) - u);
   top = Math.min(top, Math.sqrt(2 * brake * gap) + .004);
   r.v = (r.v || 0) + Math.max(-brake * 1.8 * dt, Math.min(.03 * dt, top - (r.v || 0)));
@@ -199,7 +208,8 @@ function step(dt) {
     if (r.hold <= 0) {
       if (r.story.stranded && r.i >= r.story.events.length) return finish();
       if (r.ev) model.fx.recover(me);
-      r.ev = null; caption(''); model.place(me);
+      if (r.ev) caption('');
+      r.ev = null; model.place(me);
     }
     return;
   }
@@ -208,16 +218,17 @@ function step(dt) {
   // drive past a stranded mate
   const stuck = mates.find(m => m.data.stranded && !m.checked && u >= AT[m.data.route][m.data.stranded] + .012);
   if (stuck && !(r.story.stranded && !which && r.story.reached <= AT[r.route][stuck.data.stranded])) {
-    stuck.checked = true; r.hold = 3.2; r.v = 0;
-    if (r.kit === 'rope') { r.rescued.push(stuck.data.name); stuck.data = { ...stuck.data, stranded: null, saved: true }; stuck.u = Math.max(0, me.u - .045); stuck.curve = me.curve; stuck.route = r.route; stuck.following = true; stuck.side = 0; model.place(stuck); caption(`Your tow rope comes out. ${stuck.data.name} is unstuck, and owes you.`); if (stuck.data.id) store.rescue(EXP, stuck.data.id); }
-    else caption(`${stuck.data.name} is stuck right there, waving. You have no tow rope.`);
-    return;
+    stuck.checked = true;
+    if (r.kit === 'rope') { r.rescued.push(stuck.data.name); stuck.data = { ...stuck.data, stranded: null, saved: true }; stuck.u = Math.max(0, me.u - .045); stuck.curve = me.curve; stuck.route = r.route; stuck.following = true; stuck.side = 0; model.place(stuck); remark(`Your tow rope comes out. ${stuck.data.name} is unstuck, and owes you.`); if (stuck.data.id) store.rescue(EXP, stuck.data.id); }
+    else remark(`You pass ${stuck.data.name}, who is stuck and waving. You have no tow rope.`);
   }
   if (next && u >= next.at && !(which && next.at >= askAt(which))) {
-    u = next.at; r.i++; r.hold = next.bad || next.fx === 'stuck' || next.fx === 'wheel' ? 5.2 : 2.8; r.ev = next; me.u = u; model.place(me);
-    model.fx.breakdown(me, next.fx, next); caption(next.text); meter(next.cond);
-    if (r.story.stranded && r.i >= r.story.events.length) { r.hold = 5.5; caption(next.text + ' It will not go any further.'); }
-    return;
+    r.i++; meter(next.cond);
+    if (r.story.stranded && r.i >= r.story.events.length) {   // only a car that cannot go on comes to a stop
+      u = next.at; me.u = u; model.place(me); r.hold = 5.5; r.ev = next; model.fx.breakdown(me, next.fx, next); caption(next.text + ' It will not go any further.');
+      return;
+    }
+    model.fx.passing(me, next.fx, next); remark(next.text);
   }
   if (which && u >= askAt(which) && r.i >= r.story.events.filter(e => e.at < askAt(which)).length) { me.u = askAt(which); model.place(me); return ask(which); }
   const moved = (u - me.u) * me.curve.getLength(); me.u = Math.min(1, u); model.place(me, moved);
@@ -241,7 +252,8 @@ function finish() {
   if (!r.story.stranded) model.fx.recover(me);
   caption(''); $('#controls').hidden = true;
   r.hours = r.story.hours;
-  r.after = 1.6;                               // a beat on the final shot, then seal it in its card
+  if (r.story.stranded) r.after = 1.6;          // a beat on the final shot, then seal it in its card
+  else { r.after = 6; model.celebrate(me); words(`You made it to ${DAY.goal}.`); }
 }
 
 // ---------- the card ----------
@@ -330,12 +342,13 @@ function towing(dt) {
   else {
     const u = Math.min(1, h.u + dt * .06), m = (u - h.u) * len; h.u = u; model.place(h, m); me.u = Math.min(.955, h.u - .045); model.place(me, m);
     model.tie(me.holder.position, h.holder.position);
-    if (u >= 1) { if (t.name === SET.helper[0]) store.rescue(EXP, null, t.name); t.stage = 'done'; run.helped = t.name; run.hours = run.story.hours + t.cost; model.rope.visible = false; meter(run.story.cond); run.after = 1.4; caption(`You made it to ${DAY.goal}, and it counts.`); }
+    if (u >= 1) { if (t.name === SET.helper[0]) store.rescue(EXP, null, t.name); t.stage = 'done'; run.helped = t.name; run.hours = run.story.hours + t.cost; model.rope.visible = false; meter(run.story.cond); run.after = 6; model.celebrate(me); caption(`You made it to ${DAY.goal}, and it counts.`); }
     return;
   }
   if (t.stage !== 'coming') model.tie(me.holder.position, h.holder.position);
 }
 
+$('#view').addEventListener('click', () => { if (run?.done && run.after > 0 && run.after < 4.5) run.after = .01; });   // tap to move on
 $('#fast').onclick = e => { speed = speed === 1 ? 2.2 : 1; e.target.setAttribute('aria-pressed', speed !== 1); };
 $('#skip').onclick = () => {                 // jumps to the next thing that needs you
   if (!run || run.done || run.asking) return;
@@ -387,6 +400,7 @@ function frame(dt) {
     $('#place').textContent = PLACE(me.u); const bar = $('#track i'); if (bar) bar.style.width = me.u * 100 + '%';
     if (run.after > 0 && (run.after -= dt) <= 0) { seal(); }
   }
+  captions(dt);
   engineFrame(dt);
   weather();
   // keep the car in the part of the screen the panels don't cover
